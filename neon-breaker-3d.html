@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Breaker 3D — Basit, Akıcı & Eğlenceli Denge Oyunu</title>
+  <style>
+    :root {
+      --bg: #060916;
+      --panel: rgba(12, 17, 36, 0.85);
+      --border: rgba(56, 189, 248, 0.28);
+      --cyan: #22d3ee;
+      --pink: #f472b6;
+      --gold: #fbbf24;
+      --ok: #34d399;
+      --danger: #fb7185;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+
+    #pop-banner {
+      position: fixed;
+      top: 18%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      z-index: 12;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    /* Sol Üst HUD */
+    .top-hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+
+    .title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.18);
+      color: var(--pink);
+      border: 1px solid rgba(244, 114, 182, 0.4);
+    }
+
+    .stats-row { display: flex; gap: 16px; align-items: center; }
+    .stat { display: flex; flex-direction: column; }
+    .stat-label { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .quick-actions { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+
+    .btn {
+      background: rgba(20, 28, 56, 0.9);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); background: rgba(30, 42, 82, 0.96); }
+    .btn.active { background: rgba(34, 211, 238, 0.22); border-color: var(--cyan); color: #cffafe; }
+    .btn.party { background: linear-gradient(135deg, #f472b6, #fbbf24); color: #090616; border: none; font-weight: 900; }
+
+    /* Sağ Denge Paneli */
+    .balance-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 342px;
+      z-index: 10;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.6);
+      transition: transform 0.26s ease, opacity 0.2s ease;
+    }
+    .balance-panel.collapsed { transform: translateX(380px); opacity: 0; pointer-events: none; }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      padding-bottom: 8px;
+    }
+    .panel-title { font-size: 15px; font-weight: 800; }
+    .section-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 5px; }
+
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .preset-btn {
+      background: rgba(11, 16, 34, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .preset-btn small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .preset-btn:hover { border-color: var(--cyan); }
+    .preset-btn.selected { border-color: var(--pink); background: rgba(244, 114, 182, 0.16); }
+
+    .sliders { display: flex; flex-direction: column; gap: 9px; }
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-top { display: flex; justify-content: space-between; font-size: 11.5px; }
+    .slider-top span:first-child { color: #e2e8f0; font-weight: 600; }
+    .slider-top .val { font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .slider-item.pink .val { color: var(--pink); }
+    .slider-item.gold .val { color: var(--gold); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #060916;
+      cursor: pointer;
+    }
+    .slider-item.pink input[type="range"]::-webkit-slider-thumb { background: var(--pink); }
+    .slider-item.gold input[type="range"]::-webkit-slider-thumb { background: var(--gold); }
+
+    .legend-box {
+      background: rgba(6, 10, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--muted);
+    }
+
+    .note-box {
+      background: rgba(34, 211, 238, 0.09);
+      border-left: 3px solid var(--cyan);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .bottom-hint {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 10;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .kbd {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    #open-panel-btn { position: fixed; top: 16px; right: 16px; z-index: 9; display: none; }
+
+    .balance-panel::-webkit-scrollbar { width: 5px; }
+    .balance-panel::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="pop-banner">🔵 MULTIBALL x3!</div>
+
+  <!-- Sol Üst HUD -->
+  <div class="top-hud">
+    <div class="hud-card">
+      <div class="title-row">
+        <strong style="font-size:15px;">🧱 NEON BREAKER 3D</strong>
+        <span class="badge">Arcade • Basit & Akıcı</span>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <span class="stat-label">Skor</span>
+          <span id="score-val" class="stat-val" style="color:#22d3ee;">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Kombo</span>
+          <span id="combo-val" class="stat-val" style="color:#fbbf24;">1x</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Top</span>
+          <span id="balls-val" class="stat-val" style="color:#f472b6;">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Bölüm</span>
+          <span id="lvl-val" class="stat-val" style="color:#34d399;">1</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button id="btn-multiball" class="btn party">🎆 +3 Top Ekle!</button>
+      <button id="btn-autopilot" class="btn">🤖 Oto-Pilot: KAPALI</button>
+      <button id="btn-reset" class="btn">🔄 Yeni Bölüm</button>
+      <button id="btn-sound" class="btn active">🔊 Ses</button>
+    </div>
+  </div>
+
+  <button id="open-panel-btn" class="btn active">⚖️ Denge Paneli (Tab)</button>
+
+  <!-- Sağ Dengeleme Paneli -->
+  <aside id="balance-panel" class="balance-panel">
+    <div class="panel-header">
+      <div class="panel-title">⚖️ Arcade Denge Paneli</div>
+      <button id="btn-hide-panel" class="btn" style="padding:4px 8px;font-size:11px;">Gizle</button>
+    </div>
+
+    <div>
+      <div class="section-label">Sunum Senaryoları (Preset)</div>
+      <div class="preset-grid">
+        <button class="preset-btn selected" data-preset="balanced">
+          ⚖️ Dengeli Arcade
+          <small>İdeal hız & raket</small>
+        </button>
+        <button class="preset-btn" data-preset="easy">
+          😴 Çok Kolay
+          <small>Dev raket, yavaş top</small>
+        </button>
+        <button class="preset-btn" data-preset="hard">
+          💀 İmkansız Mod
+          <small>Küçük raket, aşırı hız</small>
+        </button>
+        <button class="preset-btn" data-preset="party">
+          🎆 Kaos Partisi
+          <small>Sınırsız Multiball & Ateş</small>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Canlı Oyun Dengesi</div>
+      <div class="sliders">
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>↔️ Raket Boyutu (Paddle)</span>
+            <span id="val-paddle" class="val">3.6</span>
+          </div>
+          <input id="sl-paddle" type="range" min="1.4" max="8.0" step="0.2" value="3.6" />
+        </div>
+        <div class="slider-item pink">
+          <div class="slider-top">
+            <span>⚡ Top Hızı</span>
+            <span id="val-speed" class="val">15</span>
+          </div>
+          <input id="sl-speed" type="range" min="7" max="32" step="1" value="15" />
+        </div>
+        <div class="slider-item gold">
+          <div class="slider-top">
+            <span>🎁 Güçlendirme Düşme Şansı</span>
+            <span id="val-dropRate" class="val">%24</span>
+          </div>
+          <input id="sl-dropRate" type="range" min="0" max="85" step="5" value="24" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>⚪ Top Boyutu</span>
+            <span id="val-ballSize" class="val">1.0x</span>
+          </div>
+          <input id="sl-ballSize" type="range" min="0.6" max="2.0" step="0.1" value="1.0" />
+        </div>
+      </div>
+    </div>
+
+    <div class="legend-box">
+      <div><strong style="color:#22d3ee;">● Mavi Küre:</strong> Multiball (+2 yeni top!)</div>
+      <div><strong style="color:#f97316;">● Turuncu Küre:</strong> Ateş Topu (Blokları deler!)</div>
+      <div><strong style="color:#34d399;">● Yeşil Küre:</strong> Geniş Raket (Geçici büyüme)</div>
+    </div>
+
+    <div id="presentation-note" class="note-box">
+      <strong>⚖️ Dengeli Arcade:</strong> Tek mekanik (fareyle raketi oynat), yüksek tatmin! Raket boyutu ve top hızı arasındaki hassas denge oyunun akışını (Flow) belirler.
+    </div>
+  </aside>
+
+  <!-- Alt Kontroller -->
+  <div class="bottom-hint">
+    <span><span class="kbd">Fare</span> Raketi Kaydır</span>
+    <span><span class="kbd">Sol Tık</span> / <span class="kbd">Space</span> Topu Fırlat</span>
+    <span><span class="kbd">Tab</span> Paneli Gizle</span>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      if (typeof THREE === 'undefined') {
+        document.body.innerHTML = '<div style="padding:40px;color:#fff;font-family:sans-serif;"><h2>Three.js yüklenemedi</h2></div>';
+        return;
+      }
+
+      // ==========================================
+      // 1. PRESETLER & KONFİGÜRASYON
+      // ==========================================
+      const PRESETS = {
+        balanced: {
+          paddle: 3.6,
+          speed: 15,
+          dropRate: 24,
+          ballSize: 1.0,
+          note: '<strong>⚖️ Dengeli Arcade:</strong> Raket boyutu, top hızı ve güçlendirme oranı dengede. Kombo yaptıkça müzik notaları yükselir!'
+        },
+        easy: {
+          paddle: 7.4,
+          speed: 9,
+          dropRate: 45,
+          ballSize: 1.5,
+          note: '<strong>😴 Çok Kolay (Sıkıntı):</strong> Raket neredeyse tüm sahayı kaplıyor ve top çok yavaş. Kaybetme riski olmadığı için heyecan biter.'
+        },
+        hard: {
+          paddle: 1.6,
+          speed: 28,
+          dropRate: 5,
+          ballSize: 0.7,
+          note: '<strong>💀 İmkansız Mod (Adaletsiz):</strong> Küçücük raket ve aşırı hızlı top! İnsan refleksi yetişemediği için sinir bozucu hale gelir.'
+        },
+        party: {
+          paddle: 4.8,
+          speed: 18,
+          dropRate: 80,
+          ballSize: 1.1,
+          note: '<strong>🎆 Kaos Partisi (Over-Reward):</strong> Her bloktan Multiball ve Ateş Topu yağar! Çok eğlenceli görünür ama oyun kendini oynamaya başlar.'
+        }
+      };
+
+      const cfg = { ...PRESETS.balanced };
+
+      // ==========================================
+      // 2. MÜZİKAL KOMBO SESLERİ (WEB AUDIO)
+      // ==========================================
+      let audioCtx = null;
+      let soundOn = true;
+      // Pentatonik skala (her kombo notası kulağa harika gelir!)
+      const SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 784.0, 880.0, 1046.5];
+
+      function playNote(freq, dur, type, vol) {
+        if (!soundOn) return;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'triangle';
+        const t = audioCtx.currentTime;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur);
+      }
+
+      const SFX = {
+        brick: (combo) => playNote(SCALE[Math.min(SCALE.length - 1, combo % SCALE.length)], 0.13, 'triangle', 0.075),
+        paddle: () => playNote(210, 0.08, 'sine', 0.07),
+        wall: () => playNote(160, 0.05, 'sine', 0.04),
+        powerup: () => { playNote(523, 0.1, 'sine', 0.07); setTimeout(() => playNote(784, 0.14, 'triangle', 0.07), 70); },
+        win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playNote(f, 0.18, 'triangle', 0.08), i * 80)); }
+      };
+
+      // ==========================================
+      // 3. THREE.JS 3D NEON ARENA
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060916);
+      scene.fog = new THREE.FogExp2(0x060916, 0.015);
+
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.set(0, 20.5, 16.5);
+      camera.lookAt(0, 0, 1.0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0x93c5fd, 0.55));
+      const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.05);
+      dirLight.position.set(8, 22, 12);
+      scene.add(dirLight);
+
+      const glowL = new THREE.PointLight(0x22d3ee, 1.6, 30);
+      glowL.position.set(-10, 4, 0);
+      scene.add(glowL);
+
+      const glowR = new THREE.PointLight(0xf472b6, 1.6, 30);
+      glowR.position.set(10, 4, 0);
+      scene.add(glowR);
+
+      // Oyun Alanı Sınırları
+      const HALF_W = 8.4;
+      const TOP_Z = -9.6;
+      const PADDLE_Z = 8.4;
+
+      // Parlayan Zemin & Izgara
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(HALF_W * 2 + 0.6, 0.5, 20.4),
+        new THREE.MeshStandardMaterial({ color: 0x0b1124, roughness: 0.65, metalness: 0.35 })
+      );
+      board.position.set(0, -0.26, -0.2);
+      scene.add(board);
+
+      const grid = new THREE.GridHelper(18, 18, 0x1e3a5f, 0x101c36);
+      grid.position.set(0, 0.02, -0.2);
+      grid.scale.set(0.93, 1, 1.1);
+      scene.add(grid);
+
+      // Neon Yan & Üst Duvarlar
+      const wallMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.5, 20.4), wallMat);
+      wallL.position.set(-HALF_W - 0.14, 0.25, -0.2);
+      const wallR = wallL.clone();
+      wallR.position.x = HALF_W + 0.14;
+      const wallT = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 0.5, 0.5, 0.24), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+      wallT.position.set(0, 0.25, TOP_Z - 0.14);
+      scene.add(wallL, wallR, wallT);
+
+      // Yıldızlar
+      const stGeo = new THREE.BufferGeometry();
+      const stPos = new Float32Array(220 * 3);
+      for (let i = 0; i < 220; i++) {
+        stPos[i * 3] = (Math.random() - 0.5) * 80;
+        stPos[i * 3 + 1] = (Math.random() - 0.5) * 30 - 6;
+        stPos[i * 3 + 2] = (Math.random() - 0.5) * 80;
+      }
+      stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+      const stars = new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.22, transparent: true, opacity: 0.5 }));
+      scene.add(stars);
+
+      // ==========================================
+      // 4. 3D RAKET (PADDLE)
+      // ==========================================
+      const paddleGroup = new THREE.Group();
+      paddleGroup.position.set(0, 0.35, PADDLE_Z);
+
+      const paddleMat = new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x0e7490,
+        roughness: 0.2,
+        metalness: 0.75
+      });
+      const paddleBody = new THREE.Mesh(new THREE.BoxGeometry(1, 0.45, 0.65), paddleMat);
+      paddleGroup.add(paddleBody);
+
+      const paddleGlow = new THREE.PointLight(0x22d3ee, 1.5, 7);
+      paddleGlow.position.set(0, 0.6, 0);
+      paddleGroup.add(paddleGlow);
+      scene.add(paddleGroup);
+
+      // ==========================================
+      // 5. OYUN DURUMU, BLOKLAR, TOPLAR & POWER-UP
+      // ==========================================
+      const state = {
+        score: 0,
+        combo: 0,
+        level: 1,
+        paddleX: 0,
+        targetX: 0,
+        wideTimer: 0,
+        fireTimer: 0,
+        autopilot: false,
+        shake: 0
+      };
+
+      const bricks = [];
+      const balls = [];
+      const powerups = [];
+      const particles = [];
+      const trails = [];
+
+      const ballGeo = new THREE.SphereGeometry(0.36, 16, 16);
+      const partGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+      const puGeo = new THREE.OctahedronGeometry(0.42, 0);
+
+      const ROW_COLORS = [0xf43f5e, 0xf97316, 0xfbbf24, 0x34d399, 0x22d3ee, 0xc084fc];
+
+      function buildLevel(lvl) {
+        bricks.forEach((b) => scene.remove(b.mesh));
+        bricks.length = 0;
+
+        const cols = 9;
+        const rows = 6;
+        const bw = 1.62;
+        const bd = 0.78;
+        const gapX = 0.16;
+        const gapZ = 0.2;
+        const startX = -((cols - 1) * (bw + gapX)) / 2;
+        const startZ = -7.6;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            // Bölüm desen çeşitliliği
+            if (lvl % 2 === 0 && (r + c) % 4 === 0) continue;
+            if (lvl % 3 === 0 && c === 4 && r > 0 && r < 5) continue;
+
+            const col = ROW_COLORS[r % ROW_COLORS.length];
+            const mat = new THREE.MeshStandardMaterial({
+              color: col,
+              emissive: col,
+              emissiveIntensity: 0.22,
+              roughness: 0.25,
+              metalness: 0.6
+            });
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.52, bd), mat);
+            const x = startX + c * (bw + gapX);
+            const z = startZ + r * (bd + gapZ);
+            mesh.position.set(x, 0.3, z);
+            scene.add(mesh);
+
+            bricks.push({ mesh, x, z, w: bw, d: bd, color: col, phase: (r + c) * 0.4 });
+          }
+        }
+      }
+
+      function spawnBall(x, z, vx, vz) {
+        const isFire = state.fireTimer > 0;
+        const mat = new THREE.MeshBasicMaterial({ color: isFire ? 0xf97316 : 0xffffff });
+        const mesh = new THREE.Mesh(ballGeo, mat);
+        mesh.position.set(x, 0.36, z);
+        mesh.scale.setScalar(cfg.ballSize);
+        scene.add(mesh);
+        balls.push({ mesh, mat, vx, vz, trailTick: 0 });
+      }
+
+      function resetBallOnPaddle() {
+        const ang = (Math.random() - 0.5) * 0.8;
+        spawnBall(paddleGroup.position.x, PADDLE_Z - 0.8, Math.sin(ang) * cfg.speed, -Math.cos(ang) * cfg.speed);
+      }
+
+      function spawnBurst(pos, color, count) {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+          const m = new THREE.Mesh(partGeo, mat);
+          m.position.copy(pos);
+          scene.add(m);
+          particles.push({
+            mesh: m,
+            mat,
+            vx: (Math.random() - 0.5) * 12,
+            vy: 2 + Math.random() * 7,
+            vz: (Math.random() - 0.5) * 12,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+      }
+
+      function maybeDropPowerup(pos) {
+        if (Math.random() * 100 > cfg.dropRate) return;
+        const r = Math.random();
+        const type = r < 0.48 ? 'multi' : (r < 0.78 ? 'fire' : 'wide');
+        const color = type === 'multi' ? 0x22d3ee : (type === 'fire' ? 0xf97316 : 0x34d399);
+        const mesh = new THREE.Mesh(puGeo, new THREE.MeshBasicMaterial({ color }));
+        mesh.position.set(pos.x, 0.42, pos.z);
+        scene.add(mesh);
+        powerups.push({ mesh, type, color });
+      }
+
+      // ==========================================
+      // 6. UI & ETKİLEŞİM
+      // ==========================================
+      const ui = {
+        score: document.getElementById('score-val'),
+        combo: document.getElementById('combo-val'),
+        balls: document.getElementById('balls-val'),
+        lvl: document.getElementById('lvl-val'),
+        pop: document.getElementById('pop-banner'),
+        note: document.getElementById('presentation-note'),
+        panel: document.getElementById('balance-panel'),
+        openBtn: document.getElementById('open-panel-btn')
+      };
+
+      let popTimer = null;
+      function showPop(txt, color) {
+        ui.pop.textContent = txt;
+        ui.pop.style.color = color;
+        ui.pop.style.opacity = '1';
+        ui.pop.style.transform = 'translate(-50%, -50%) scale(1.08)';
+        clearTimeout(popTimer);
+        popTimer = setTimeout(() => {
+          ui.pop.style.opacity = '0';
+          ui.pop.style.transform = 'translate(-50%, -50%) scale(0.88)';
+        }, 850);
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (state.autopilot) return;
+        const nx = (e.clientX / window.innerWidth) * 2 - 1;
+        state.targetX = nx * (HALF_W + 1.2);
+      });
+
+      function addExtraBalls() {
+        const ref = balls[0] || { mesh: { position: new THREE.Vector3(paddleGroup.position.x, 0.36, PADDLE_Z - 1) } };
+        for (let i = 0; i < 3; i++) {
+          if (balls.length >= 16) break;
+          const a = -0.9 + Math.random() * 1.8;
+          spawnBall(ref.mesh.position.x, ref.mesh.position.z, Math.sin(a) * cfg.speed, -Math.abs(Math.cos(a) * cfg.speed));
+        }
+        SFX.powerup();
+        showPop('🎆 MULTIBALL!', '#22d3ee');
+        updateHud();
+      }
+
+      document.getElementById('btn-multiball').addEventListener('click', addExtraBalls);
+
+      const btnAuto = document.getElementById('btn-autopilot');
+      btnAuto.addEventListener('click', () => {
+        state.autopilot = !state.autopilot;
+        btnAuto.classList.toggle('active', state.autopilot);
+        btnAuto.textContent = state.autopilot ? '🤖 Oto-Pilot: AÇIK' : '🤖 Oto-Pilot: KAPALI';
+      });
+
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        soundOn = !soundOn;
+        btnSound.classList.toggle('active', soundOn);
+        btnSound.textContent = soundOn ? '🔊 Ses' : '🔇 Sessiz';
+      });
+
+      function startFreshLevel(lvl) {
+        balls.forEach((b) => scene.remove(b.mesh));
+        balls.length = 0;
+        powerups.forEach((p) => scene.remove(p.mesh));
+        powerups.length = 0;
+        state.level = lvl;
+        state.combo = 0;
+        buildLevel(lvl);
+        resetBallOnPaddle();
+        updateHud();
+      }
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        state.score = 0;
+        startFreshLevel(1);
+      });
+
+      // Sliderlar
+      const sliderDefs = [
+        { k: 'paddle', fmt: (v) => v.toFixed(1) },
+        { k: 'speed', fmt: (v) => Math.round(v) },
+        { k: 'dropRate', fmt: (v) => '%' + Math.round(v) },
+        { k: 'ballSize', fmt: (v) => v.toFixed(1) + 'x' }
+      ];
+
+      function syncSliders() {
+        sliderDefs.forEach(({ k, fmt }) => {
+          document.getElementById('sl-' + k).value = cfg[k];
+          document.getElementById('val-' + k).textContent = fmt(cfg[k]);
+        });
+        balls.forEach((b) => b.mesh.scale.setScalar(cfg.ballSize));
+      }
+
+      sliderDefs.forEach(({ k, fmt }) => {
+        document.getElementById('sl-' + k).addEventListener('input', (e) => {
+          cfg[k] = parseFloat(e.target.value);
+          document.getElementById('val-' + k).textContent = fmt(cfg[k]);
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('selected'));
+          balls.forEach((b) => b.mesh.scale.setScalar(cfg.ballSize));
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          Object.assign(cfg, p);
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          ui.note.innerHTML = p.note;
+          syncSliders();
+          if (btn.dataset.preset === 'party') addExtraBalls();
+        });
+      });
+
+      function togglePanel() {
+        const c = ui.panel.classList.toggle('collapsed');
+        ui.openBtn.style.display = c ? 'inline-flex' : 'none';
+      }
+      document.getElementById('btn-hide-panel').addEventListener('click', togglePanel);
+      ui.openBtn.addEventListener('click', togglePanel);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
+        if (e.key === ' ' && balls.length === 0) resetBallOnPaddle();
+      });
+
+      function updateHud() {
+        ui.score.textContent = state.score;
+        ui.combo.textContent = Math.max(1, state.combo) + 'x';
+        ui.balls.textContent = balls.length;
+        ui.lvl.textContent = state.level;
+      }
+
+      syncSliders();
+      startFreshLevel(1);
+
+      // ==========================================
+      // 7. ANA OYUN DÖNGÜSÜ
+      // ==========================================
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.04);
+        lastTime = now;
+
+        stars.rotation.y += dt * 0.02;
+
+        if (state.wideTimer > 0) state.wideTimer -= dt;
+        if (state.fireTimer > 0) state.fireTimer -= dt;
+
+        const curPaddleW = Math.min(HALF_W * 1.85, cfg.paddle * (state.wideTimer > 0 ? 1.45 : 1.0));
+        paddleBody.scale.x += (curPaddleW - paddleBody.scale.x) * Math.min(1, dt * 12);
+
+        // Oto-Pilot (en alçaktaki topu yumuşak takip)
+        if (state.autopilot && balls.length > 0) {
+          let lowest = balls[0];
+          for (const b of balls) {
+            if (b.mesh.position.z > lowest.mesh.position.z) lowest = b;
+          }
+          state.targetX = lowest.mesh.position.x;
+        }
+
+        const limitX = HALF_W - curPaddleW * 0.5;
+        const clampedTarget = Math.max(-limitX, Math.min(limitX, state.targetX));
+        state.paddleX += (clampedTarget - state.paddleX) * Math.min(1, dt * 18);
+        paddleGroup.position.x = state.paddleX;
+
+        // Blokların hafif nefes animasyonu
+        for (const br of bricks) {
+          br.mesh.position.y = 0.3 + Math.sin(now * 0.0025 + br.phase) * 0.04;
+        }
+
+        // Toplar
+        const ballR = 0.36 * cfg.ballSize;
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i];
+          const isFire = state.fireTimer > 0;
+          b.mat.color.setHex(isFire ? 0xf97316 : 0xffffff);
+
+          // Hızı güncel slider hızına yumuşak normalize et
+          const curMag = Math.hypot(b.vx, b.vz) || 1;
+          const targetSpd = cfg.speed;
+          b.vx = (b.vx / curMag) * targetSpd;
+          b.vz = (b.vz / curMag) * targetSpd;
+
+          b.mesh.position.x += b.vx * dt;
+          b.mesh.position.z += b.vz * dt;
+
+          // Kuyruk izi
+          b.trailTick += dt;
+          if (b.trailTick >= 0.025) {
+            b.trailTick = 0;
+            const tm = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: isFire ? 0xf97316 : 0x22d3ee, transparent: true, opacity: 0.45 }));
+            tm.position.copy(b.mesh.position);
+            tm.scale.setScalar(cfg.ballSize * 0.65);
+            scene.add(tm);
+            trails.push({ mesh: tm, mat: tm.material, life: 0.16, maxLife: 0.16 });
+          }
+
+          // Duvar sekmeleri
+          if (b.mesh.position.x < -HALF_W + ballR) {
+            b.mesh.position.x = -HALF_W + ballR;
+            b.vx = Math.abs(b.vx);
+            SFX.wall();
+          } else if (b.mesh.position.x > HALF_W - ballR) {
+            b.mesh.position.x = HALF_W - ballR;
+            b.vx = -Math.abs(b.vx);
+            SFX.wall();
+          }
+          if (b.mesh.position.z < TOP_Z + ballR) {
+            b.mesh.position.z = TOP_Z + ballR;
+            b.vz = Math.abs(b.vz);
+            SFX.wall();
+          }
+
+          // Raket sekmesi
+          if (b.vz > 0 && Math.abs(b.mesh.position.z - PADDLE_Z) < 0.42 + ballR) {
+            const dx = b.mesh.position.x - paddleGroup.position.x;
+            if (Math.abs(dx) <= curPaddleW * 0.5 + ballR) {
+              const hitNorm = Math.max(-0.92, Math.min(0.92, dx / (curPaddleW * 0.5)));
+              const angle = hitNorm * 1.18;
+              b.vx = Math.sin(angle) * targetSpd;
+              b.vz = -Math.cos(angle) * targetSpd;
+              b.mesh.position.z = PADDLE_Z - 0.42 - ballR;
+              state.combo = 0;
+              SFX.paddle();
+              spawnBurst(b.mesh.position, 0x22d3ee, 5);
+              updateHud();
+            }
+          }
+
+          // Blok çarpışması
+          for (let j = bricks.length - 1; j >= 0; j--) {
+            const br = bricks[j];
+            const dx = b.mesh.position.x - br.x;
+            const dz = b.mesh.position.z - br.z;
+            if (Math.abs(dx) < br.w * 0.5 + ballR && Math.abs(dz) < br.d * 0.5 + ballR) {
+              if (!isFire) {
+                if (Math.abs(dx) / br.w > Math.abs(dz) / br.d) b.vx *= -1;
+                else b.vz *= -1;
+              }
+              state.combo += 1;
+              state.score += 10 * state.combo;
+              state.shake = Math.min(0.45, state.shake + 0.12);
+              SFX.brick(state.combo);
+              spawnBurst(br.mesh.position, br.color, 9);
+              maybeDropPowerup(br.mesh.position);
+              scene.remove(br.mesh);
+              bricks.splice(j, 1);
+              updateHud();
+              break;
+            }
+          }
+
+          // Alta düşme
+          if (b.mesh.position.z > PADDLE_Z + 2.4) {
+            scene.remove(b.mesh);
+            balls.splice(i, 1);
+            updateHud();
+          }
+        }
+
+        // Tüm toplar düştüyse anında yeni top (sunumda akış durmasın!)
+        if (balls.length === 0) {
+          state.combo = 0;
+          resetBallOnPaddle();
+          updateHud();
+        }
+
+        // Bölüm bittiyse sonraki bölüm!
+        if (bricks.length === 0) {
+          SFX.win();
+          showPop('🏆 BÖLÜM ' + (state.level + 1) + '!', '#34d399');
+          startFreshLevel(state.level + 1);
+        }
+
+        // Power-up küreleri
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const pu = powerups[i];
+          pu.mesh.position.z += 7.5 * dt;
+          pu.mesh.rotation.y += dt * 3.5;
+
+          if (Math.abs(pu.mesh.position.z - PADDLE_Z) < 0.85 && Math.abs(pu.mesh.position.x - paddleGroup.position.x) < curPaddleW * 0.55 + 0.5) {
+            SFX.powerup();
+            if (pu.type === 'multi') {
+              addExtraBalls();
+            } else if (pu.type === 'fire') {
+              state.fireTimer = 6.5;
+              showPop('🔥 ATEŞ TOPU!', '#f97316');
+            } else {
+              state.wideTimer = 8.0;
+              showPop('↔️ GENİŞ RAKET!', '#34d399');
+            }
+            scene.remove(pu.mesh);
+            powerups.splice(i, 1);
+            continue;
+          }
+
+          if (pu.mesh.position.z > PADDLE_Z + 2.5) {
+            scene.remove(pu.mesh);
+            powerups.splice(i, 1);
+          }
+        }
+
+        // Parçacıklar & Kuyruklar
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.vy -= 18 * dt;
+          p.life -= dt;
+          p.mat.opacity = Math.max(0, p.life / p.maxLife);
+          if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+        }
+        for (let i = trails.length - 1; i >= 0; i--) {
+          const tr = trails[i];
+          tr.life -= dt;
+          tr.mat.opacity = Math.max(0, (tr.life / tr.maxLife) * 0.45);
+          if (tr.life <= 0) { scene.remove(tr.mesh); trails.splice(i, 1); }
+        }
+
+        // Kamera hafif takip & sarsıntı
+        let sx = 0, sy = 0;
+        if (state.shake > 0) {
+          sx = (Math.random() - 0.5) * state.shake * 0.8;
+          sy = (Math.random() - 0.5) * state.shake * 0.8;
+          state.shake = Math.max(0, state.shake - dt * 2.8);
+        }
+        camera.position.x += (state.paddleX * 0.14 - camera.position.x) * 0.08 + sx;
+        camera.position.y = 20.5 + sy;
+        camera.lookAt(state.paddleX * 0.08, 0, 1.0);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
