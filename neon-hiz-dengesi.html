@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Hız Dengesi 3D — Reaksiyon, Hitbox & Risk-Ödül Sunumu</title>
+  <style>
+    :root {
+      --bg: #070514;
+      --panel: rgba(14, 10, 32, 0.82);
+      --border: rgba(244, 114, 182, 0.28);
+      --cyan: #22d3ee;
+      --pink: #f472b6;
+      --gold: #fbbf24;
+      --ok: #34d399;
+      --danger: #fb7185;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+
+    /* Sol Üst HUD */
+    .top-hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+
+    .title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+
+    .badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.18);
+      color: var(--pink);
+      border: 1px solid rgba(244, 114, 182, 0.4);
+    }
+
+    .stats-row { display: flex; gap: 18px; align-items: center; }
+    .stat { display: flex; flex-direction: column; }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .hearts { font-size: 18px; letter-spacing: 2px; margin-top: 2px; }
+
+    .quick-actions { display: flex; gap: 7px; flex-wrap: wrap; pointer-events: auto; }
+
+    .btn {
+      background: rgba(24, 18, 52, 0.88);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); background: rgba(36, 26, 74, 0.96); }
+    .btn.active {
+      background: rgba(34, 211, 238, 0.2);
+      border-color: var(--cyan);
+      color: #cffafe;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+    }
+
+    /* Sağ Dengeleme Paneli */
+    .balance-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 350px;
+      z-index: 10;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.6);
+      transition: transform 0.26s ease, opacity 0.2s ease;
+    }
+
+    .balance-panel.collapsed { transform: translateX(380px); opacity: 0; pointer-events: none; }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(244, 114, 182, 0.2);
+      padding-bottom: 9px;
+    }
+
+    .panel-title { font-size: 15px; font-weight: 800; }
+    .section-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 5px; }
+
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .preset-btn {
+      background: rgba(15, 11, 36, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .preset-btn small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .preset-btn:hover { border-color: var(--cyan); }
+    .preset-btn.selected {
+      border-color: var(--pink);
+      background: rgba(244, 114, 182, 0.16);
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.22);
+    }
+
+    /* Canlı Bilimsel Metrik Kutusu */
+    .metrics-box {
+      background: rgba(7, 5, 20, 0.72);
+      border: 1px solid rgba(244, 114, 182, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .metric-pill { background: rgba(30, 22, 62, 0.68); border-radius: 8px; padding: 6px 4px; }
+    .metric-pill .m-lbl { font-size: 9.5px; color: var(--muted); }
+    .metric-pill .m-val { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .rx-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fb7185 0%, #fbbf24 28%, #34d399 55%, #22d3ee 100%);
+    }
+    .rx-marker {
+      position: absolute;
+      top: -3px;
+      width: 6px;
+      height: 16px;
+      background: #fff;
+      border-radius: 3px;
+      box-shadow: 0 0 10px #fff;
+      transform: translateX(-50%);
+      transition: left 0.18s ease;
+    }
+    .rx-labels { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); margin-top: 4px; }
+
+    .sliders { display: flex; flex-direction: column; gap: 8px; }
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-top { display: flex; justify-content: space-between; font-size: 11.5px; }
+    .slider-top span:first-child { color: #e2e8f0; font-weight: 600; }
+    .slider-top .val { font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .slider-item.pink .val { color: var(--pink); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #09061a;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.75);
+      cursor: pointer;
+    }
+    .slider-item.pink input[type="range"]::-webkit-slider-thumb {
+      background: var(--pink);
+      box-shadow: 0 0 8px rgba(244, 114, 182, 0.75);
+    }
+
+    .note-box {
+      background: rgba(34, 211, 238, 0.09);
+      border-left: 3px solid var(--cyan);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .bottom-hint {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 10;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .kbd {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    #open-panel-btn { position: fixed; top: 16px; right: 16px; z-index: 9; display: none; }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 40%, rgba(251, 113, 133, 0.55) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    #gameover-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(7, 5, 20, 0.76);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal {
+      background: rgba(16, 11, 38, 0.96);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      border-radius: 20px;
+      padding: 28px 34px;
+      text-align: center;
+      max-width: 410px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal h2 { font-size: 26px; color: var(--pink); margin-bottom: 8px; }
+    .modal p { color: var(--muted); font-size: 14px; margin-bottom: 18px; line-height: 1.5; }
+    .btn-primary {
+      background: linear-gradient(135deg, #22d3ee, #f472b6);
+      color: #09061a;
+      border: none;
+      font-weight: 800;
+      padding: 10px 24px;
+      font-size: 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .balance-panel::-webkit-scrollbar { width: 5px; }
+    .balance-panel::-webkit-scrollbar-thumb { background: rgba(244, 114, 182, 0.35); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="flash-overlay"></div>
+
+  <!-- Sol Üst HUD -->
+  <div class="top-hud">
+    <div class="hud-card">
+      <div class="title-row">
+        <strong style="font-size:15px;">🚀 NEON HIZ DENGESİ</strong>
+        <span class="badge">Synthwave • 3D</span>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <span class="stat-label">Kalkan</span>
+          <div id="hearts-val" class="hearts">❤️❤️❤️</div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Skor</span>
+          <span id="score-val" class="stat-val" style="color:#22d3ee;">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Kombo</span>
+          <span id="combo-val" class="stat-val" style="color:#fbbf24;">1x</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Hız</span>
+          <span id="speed-val" class="stat-val" style="color:#f472b6;">340</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button id="btn-hitbox" class="btn active" title="Oyuncuya gizli tolerans (hitbox forgiveness) kutusunu gösterir">📦 Hitbox Göster: AÇIK</button>
+      <button id="btn-autopilot" class="btn" title="Sunum yaparken gemi engellerden kendi kaçar">🤖 Oto-Pilot: KAPALI</button>
+      <button id="btn-pause" class="btn">⏸️ Duraklat</button>
+      <button id="btn-reset" class="btn">🔄 Sıfırla</button>
+      <button id="btn-sound" class="btn active">🔊 Ses</button>
+    </div>
+  </div>
+
+  <button id="open-panel-btn" class="btn active">⚖️ Denge Paneli (Tab)</button>
+
+  <!-- Sağ Dengeleme Paneli -->
+  <aside id="balance-panel" class="balance-panel">
+    <div class="panel-header">
+      <div class="panel-title">⚖️ Hız, Hitbox & Risk Paneli</div>
+      <button id="btn-hide-panel" class="btn" style="padding:4px 8px;font-size:11px;">Gizle</button>
+    </div>
+
+    <div>
+      <div class="section-label">Sunum Senaryoları (Preset)</div>
+      <div class="preset-grid">
+        <button class="preset-btn selected" data-preset="balanced">
+          ⚖️ Dengeli Akış
+          <small>Adil refleks & hitbox</small>
+        </button>
+        <button class="preset-btn" data-preset="boring">
+          🐢 Çok Yavaş
+          <small>Sıkıntı / Risksiz</small>
+        </button>
+        <button class="preset-btn" data-preset="unfair">
+          💀 İnsanüstü Hız
+          <small>&lt;200ms refleks sınırı!</small>
+        </button>
+        <button class="preset-btn" data-preset="forgiving">
+          🛡️ Gizli Yardım
+          <small>Küçük Hitbox (Coyote)</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bilimsel Denge Metrikleri -->
+    <div class="metrics-box">
+      <div class="section-label" style="margin-bottom:0;">Canlı Tasarım Metrikleri</div>
+      <div class="metrics-grid">
+        <div class="metric-pill">
+          <div class="m-lbl">Reaksiyon Süresi</div>
+          <div id="m-rx" class="m-val" style="color:#34d399;">520ms</div>
+        </div>
+        <div class="metric-pill">
+          <div class="m-lbl">Hitbox Oranı</div>
+          <div id="m-hb" class="m-val" style="color:#22d3ee;">%75</div>
+        </div>
+        <div class="metric-pill">
+          <div class="m-lbl">Risk-Ödül</div>
+          <div id="m-rr" class="m-val" style="color:#fbbf24;">1.5x</div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;">
+          <span style="color:var(--muted);">İnsan Refleks Sınırı (~250ms):</span>
+          <span id="rx-badge" style="font-weight:800;color:#34d399;">Adil / Akışta</span>
+        </div>
+        <div class="rx-track">
+          <div id="rx-marker" class="rx-marker" style="left:58%;"></div>
+        </div>
+        <div class="rx-labels">
+          <span>İmkansız (&lt;200ms)</span>
+          <span>Zor (300ms)</span>
+          <span>İdeal (500ms)</span>
+          <span>Yavaş</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sliderlar -->
+    <div>
+      <div class="section-label">Oynanış & Fizik Parametreleri</div>
+      <div class="sliders">
+        <div class="slider-item pink">
+          <div class="slider-top">
+            <span>İlerleme Hızı (Speed)</span>
+            <span id="val-speed" class="val">34</span>
+          </div>
+          <input id="sl-speed" type="range" min="14" max="85" step="1" value="34" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Araç Çevikliği (Handling)</span>
+            <span id="val-handling" class="val">15</span>
+          </div>
+          <input id="sl-handling" type="range" min="6" max="28" step="1" value="15" />
+        </div>
+        <div class="slider-item pink">
+          <div class="slider-top">
+            <span>Engel Yoğunluğu</span>
+            <span id="val-density" class="val">1.6</span>
+          </div>
+          <input id="sl-density" type="range" min="0.5" max="4.0" step="0.1" value="1.6" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Hitbox Boyutu (Tolerans)</span>
+            <span id="val-hitbox" class="val">%75</span>
+          </div>
+          <input id="sl-hitbox" type="range" min="35" max="130" step="5" value="75" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Ödül Puan Çarpanı</span>
+            <span id="val-reward" class="val">1.5x</span>
+          </div>
+          <input id="sl-reward" type="range" min="0.5" max="4.0" step="0.25" value="1.5" />
+        </div>
+      </div>
+    </div>
+
+    <div id="presentation-note" class="note-box">
+      <strong>⚖️ Dengeli Akış:</strong> Engel görüş mesafesinde ~520ms reaksiyon süresi verir. Geminin gerçek hitbox'ı (yeşil/kırmızı kafes) görselden %25 daha küçüktür — bu oyuncuya "kıl payı kurtuldum!" hissi verir.
+    </div>
+  </aside>
+
+  <!-- Alt Kontroller -->
+  <div class="bottom-hint">
+    <span><span class="kbd">A / D</span> veya <span class="kbd">← / →</span> Yön</span>
+    <span><span class="kbd">Space</span> Zıpla / Atıl</span>
+    <span><span class="kbd">Shift</span> Turbo</span>
+    <span><span class="kbd">P</span> Duraklat</span>
+    <span><span class="kbd">Tab</span> Panel</span>
+  </div>
+
+  <!-- Oyun Bitti -->
+  <div id="gameover-overlay">
+    <div class="modal">
+      <h2>GEMİ PARÇALANDI</h2>
+      <p id="gameover-stats">Skor: 0<br/>Hız veya hitbox toleransını değiştirip tekrar deneyebilirsiniz.</p>
+      <button id="btn-restart-modal" class="btn-primary">🔄 Tekrar Sür</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      if (typeof THREE === 'undefined') {
+        document.body.innerHTML = '<div style="padding:40px;color:#fff;font-family:sans-serif;"><h2>Three.js yüklenemedi</h2><p>İnternet bağlantınızı kontrol edin.</p></div>';
+        return;
+      }
+
+      // ==========================================
+      // 1. PRESETLER & DENGE KONFİGÜRASYONU
+      // ==========================================
+      const PRESETS = {
+        balanced: {
+          speed: 34,
+          handling: 15,
+          density: 1.6,
+          hitbox: 75,
+          reward: 1.5,
+          note: '<strong>⚖️ Dengeli Akış:</strong> ~520ms reaksiyon penceresi insan refleksi için ideal. Hitbox görselin %75\'i kadar; kıl payı geçişler tatmin edici hissettirir.'
+        },
+        boring: {
+          speed: 16,
+          handling: 14,
+          density: 0.7,
+          hitbox: 70,
+          reward: 1.0,
+          note: '<strong>🐢 Çok Yavaş (Sıkıntı):</strong> Reaksiyon süresi 1 saniyenin üzerinde. Tehlike hissi oluşmadığı için oyuncu hızla sıkılır.'
+        },
+        unfair: {
+          speed: 78,
+          handling: 9,
+          density: 3.4,
+          hitbox: 120,
+          reward: 1.0,
+          note: '<strong>💀 İnsanüstü / Adaletsiz:</strong> Reaksiyon süresi insan refleks sınırı (~250ms) altında ve hitbox görselden bile büyük (%120)! Oyuncu dokunmadığını sandığı engele çarpar.'
+        },
+        forgiving: {
+          speed: 48,
+          handling: 22,
+          density: 2.3,
+          hitbox: 40,
+          reward: 2.5,
+          note: '<strong>🛡️ Gizli Yardım (Hitbox Forgiveness):</strong> Oyun çok hızlı ve tehlikeli görünür ama geminin hitbox\'ı sadece %40! Celeste, Mario ve bullet-hell oyunlarının sırrı budur.'
+        }
+      };
+
+      const cfg = { ...PRESETS.balanced };
+
+      // ==========================================
+      // 2. WEB AUDIO SESLER
+      // ==========================================
+      let audioCtx = null;
+      let soundOn = true;
+      function playSound(f1, f2, dur, type, vol) {
+        if (!soundOn) return;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        const t = audioCtx.currentTime;
+        osc.frequency.setValueAtTime(f1, t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur);
+      }
+
+      const SFX = {
+        orb: () => playSound(680, 1180, 0.09, 'triangle', 0.06),
+        jump: () => playSound(240, 560, 0.14, 'sine', 0.06),
+        hit: () => playSound(140, 42, 0.28, 'sawtooth', 0.11),
+        nearMiss: () => playSound(900, 1350, 0.07, 'sine', 0.04)
+      };
+
+      // ==========================================
+      // 3. THREE.JS SYNTHWAVE 3D SAHNESİ
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090418);
+      scene.fog = new THREE.FogExp2(0x090418, 0.0145);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, 4.4, 8.8);
+      camera.lookAt(0, 1.2, -16);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Işıklar
+      scene.add(new THREE.AmbientLight(0xa78bfa, 0.55));
+      const keyLight = new THREE.DirectionalLight(0x22d3ee, 1.15);
+      keyLight.position.set(8, 16, 10);
+      scene.add(keyLight);
+
+      const pinkLight = new THREE.PointLight(0xf472b6, 2.2, 60);
+      pinkLight.position.set(0, 10, -35);
+      scene.add(pinkLight);
+
+      // Retro Synthwave Güneş (Ufukta)
+      const sunCanvas = document.createElement('canvas');
+      sunCanvas.width = 256;
+      sunCanvas.height = 256;
+      const sctx = sunCanvas.getContext('2d');
+      const grad = sctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(0.45, '#fb7185');
+      grad.addColorStop(1, '#a855f7');
+      sctx.fillStyle = grad;
+      sctx.beginPath();
+      sctx.arc(128, 128, 120, 0, Math.PI * 2);
+      sctx.fill();
+      // Retro yatay çizgiler
+      sctx.globalCompositeOperation = 'destination-out';
+      for (let y = 135; y < 256; y += 16) {
+        sctx.fillRect(0, y, 256, 5 + (y - 135) * 0.05);
+      }
+      const sunTex = new THREE.CanvasTexture(sunCanvas);
+      const sunMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(46, 46),
+        new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, fog: false })
+      );
+      sunMesh.position.set(0, 16, -125);
+      scene.add(sunMesh);
+
+      // Yıldızlar
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = new Float32Array(320 * 3);
+      for (let i = 0; i < 320; i++) {
+        starPos[i * 3] = (Math.random() - 0.5) * 180;
+        starPos[i * 3 + 1] = 6 + Math.random() * 55;
+        starPos[i * 3 + 2] = -20 - Math.random() * 140;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.35, fog: false })));
+
+      // Otoyol Platformu
+      const ROAD_WIDTH = 13.5;
+      const ROAD_HALF = ROAD_WIDTH / 2;
+
+      const roadMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(ROAD_WIDTH, 180),
+        new THREE.MeshStandardMaterial({ color: 0x0f0826, roughness: 0.5, metalness: 0.45 })
+      );
+      roadMesh.rotation.x = -Math.PI / 2;
+      roadMesh.position.set(0, 0, -70);
+      scene.add(roadMesh);
+
+      // Hareketli Neon Izgara (iki parça döngüsel)
+      const grids = [];
+      for (let i = 0; i < 2; i++) {
+        const g = new THREE.GridHelper(90, 30, 0xf472b6, 0x3b1d6a);
+        g.position.set(0, 0.02, -35 - i * 90);
+        scene.add(g);
+        grids.push(g);
+      }
+
+      // Yol Kenarı Neon Raylar
+      const railGeo = new THREE.BoxGeometry(0.22, 0.25, 180);
+      const railMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const leftRail = new THREE.Mesh(railGeo, railMat);
+      leftRail.position.set(-ROAD_HALF, 0.14, -70);
+      const rightRail = new THREE.Mesh(railGeo, railMat);
+      rightRail.position.set(ROAD_HALF, 0.14, -70);
+      scene.add(leftRail, rightRail);
+
+      // Yol kenarı neon sütunlar (hız hissi için)
+      const pillars = [];
+      const pillarGeo = new THREE.BoxGeometry(0.45, 5.5, 0.45);
+      const pillarMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.65 });
+      for (let i = 0; i < 24; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const p = new THREE.Mesh(pillarGeo, pillarMat);
+        p.position.set(side * (ROAD_HALF + 2.4), 2.75, -Math.floor(i / 2) * 14);
+        scene.add(p);
+        pillars.push(p);
+      }
+
+      // ==========================================
+      // 4. 3D HOVERCRAFT / UZAY ARACI + HITBOX KAFESİ
+      // ==========================================
+      const shipGroup = new THREE.Group();
+      shipGroup.position.set(0, 0.8, 0);
+
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x0e7490,
+        roughness: 0.22,
+        metalness: 0.78
+      });
+
+      // Ana gövde (sivri jet formu)
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.4, 4), hullMat);
+      nose.rotation.x = -Math.PI / 2;
+      nose.rotation.y = Math.PI / 4;
+      shipGroup.add(nose);
+
+      // Kanatlar
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        emissive: 0xf472b6,
+        emissiveIntensity: 0.4,
+        roughness: 0.3,
+        metalness: 0.8
+      });
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 0.85), wingMat);
+      wings.position.set(0, -0.08, 0.45);
+      shipGroup.add(wings);
+
+      // Kokpit
+      const cockpit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.28, 0.78),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      cockpit.position.set(0, 0.22, -0.05);
+      shipGroup.add(cockpit);
+
+      // Motor alevi
+      const thruster = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 1.1, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.85 })
+      );
+      thruster.rotation.x = Math.PI / 2;
+      thruster.position.set(0, 0, 1.45);
+      shipGroup.add(thruster);
+
+      // Gemi altı ışık
+      const shipLight = new THREE.PointLight(0x22d3ee, 1.8, 8);
+      shipLight.position.set(0, 0.5, 0);
+      shipGroup.add(shipLight);
+
+      // HITBOX GÖRSELLEŞTİRME KAFESİ (Sunumun yıldız özelliği!)
+      const hitboxWire = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 0.75, 2.0),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.9 })
+      );
+      shipGroup.add(hitboxWire);
+
+      scene.add(shipGroup);
+
+      // ==========================================
+      // 5. OYUN DURUMU VE VARLIKLAR
+      // ==========================================
+      const state = {
+        lives: 3,
+        score: 0,
+        combo: 1,
+        vy: 0,
+        grounded: true,
+        paused: false,
+        gameOver: false,
+        showHitbox: true,
+        autopilot: false,
+        autoTargetX: 0,
+        smoothMove: 0,
+        invuln: 0,
+        shake: 0,
+        spawnTimer: 0,
+        orbTimer: 0
+      };
+
+      const obstacles = [];
+      const orbs = [];
+      const particles = [];
+
+      const obsMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        emissive: 0x9f1239,
+        roughness: 0.3,
+        metalness: 0.5
+      });
+      const orbGeo = new THREE.OctahedronGeometry(0.48, 0);
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        roughness: 0.2,
+        metalness: 0.7
+      });
+      const partGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+
+      function spawnObstacle() {
+        const isWide = Math.random() < 0.38;
+        const w = isWide ? 3.2 : 1.7;
+        const h = isWide ? 1.15 : 2.1; // Geniş bariyerlerin üstünden zıplanabilir!
+        const d = 1.2;
+
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), obsMat);
+        const x = (Math.random() - 0.5) * (ROAD_WIDTH - w - 0.8);
+        mesh.position.set(x, h / 2, -105);
+
+        // Parlayan üst kenar
+        const edge = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 0.06, 0.1, d + 0.06),
+          new THREE.MeshBasicMaterial({ color: isWide ? 0xfbbf24 : 0xf472b6 })
+        );
+        edge.position.y = h / 2;
+        mesh.add(edge);
+
+        scene.add(mesh);
+        obstacles.push({ mesh, w, h, d, passed: false, nearMissed: false });
+
+        // Risk-Ödül: Engelin hemen yanına veya üstüne ödül küresi koy (%60 şans)
+        if (Math.random() < 0.6) {
+          const orb = new THREE.Mesh(orbGeo, orbMat);
+          const ox = isWide ? x : Math.max(-ROAD_HALF + 1, Math.min(ROAD_HALF - 1, x + (Math.random() < 0.5 ? 1.85 : -1.85)));
+          const oy = isWide ? h + 1.1 : 1.0;
+          orb.position.set(ox, oy, -105);
+          scene.add(orb);
+          orbs.push({ mesh: orb });
+        }
+      }
+
+      function spawnBurst(pos, color, count) {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+          const m = new THREE.Mesh(partGeo, mat);
+          m.position.copy(pos);
+          scene.add(m);
+          particles.push({
+            mesh: m,
+            mat,
+            vx: (Math.random() - 0.5) * 14,
+            vy: 2 + Math.random() * 8,
+            vz: (Math.random() - 0.5) * 14,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+      }
+
+      // ==========================================
+      // 6. KONTROLLER & UI
+      // ==========================================
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === ' ' && state.grounded && !state.paused && !state.gameOver) {
+          state.vy = 13.5;
+          state.grounded = false;
+          SFX.jump();
+        }
+        if (k === 'p') togglePause();
+        if (k === 'r') resetGame();
+        if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+      const ui = {
+        hearts: document.getElementById('hearts-val'),
+        score: document.getElementById('score-val'),
+        combo: document.getElementById('combo-val'),
+        speed: document.getElementById('speed-val'),
+        mRx: document.getElementById('m-rx'),
+        mHb: document.getElementById('m-hb'),
+        mRr: document.getElementById('m-rr'),
+        rxBadge: document.getElementById('rx-badge'),
+        rxMarker: document.getElementById('rx-marker'),
+        note: document.getElementById('presentation-note'),
+        panel: document.getElementById('balance-panel'),
+        openBtn: document.getElementById('open-panel-btn'),
+        flash: document.getElementById('flash-overlay'),
+        gameover: document.getElementById('gameover-overlay'),
+        gameoverStats: document.getElementById('gameover-stats')
+      };
+
+      function updateMetrics() {
+        // Görünür tepki mesafesi ~18 birim kabul edilerek reaksiyon süresi (ms)
+        const rxMs = Math.round((18 / Math.max(10, cfg.speed)) * 1000);
+        ui.mRx.textContent = rxMs + 'ms';
+        ui.mHb.textContent = '%' + Math.round(cfg.hitbox);
+        ui.mRr.textContent = cfg.reward.toFixed(1) + 'x';
+
+        // Hitbox kafes ölçeği ve rengi
+        const hbScale = cfg.hitbox / 100;
+        hitboxWire.scale.set(hbScale, hbScale, hbScale);
+        hitboxWire.visible = state.showHitbox;
+        if (cfg.hitbox <= 65) hitboxWire.material.color.setHex(0x34d399);
+        else if (cfg.hitbox <= 95) hitboxWire.material.color.setHex(0x22d3ee);
+        else hitboxWire.material.color.setHex(0xfb7185);
+
+        // Refleks barı (150ms -> 0%, 950ms -> 100%)
+        const pct = Math.max(3, Math.min(97, ((rxMs - 150) / 800) * 100));
+        ui.rxMarker.style.left = pct + '%';
+
+        let lbl = 'Adil / Akışta';
+        let col = '#34d399';
+        if (rxMs < 245) { lbl = 'İnsanüstü (Kırık!)'; col = '#fb7185'; }
+        else if (rxMs < 360) { lbl = 'Çok Zorlu'; col = '#fbbf24'; }
+        else if (rxMs > 780) { lbl = 'Çok Yavaş (Sıkıcı)'; col = '#22d3ee'; }
+
+        ui.rxBadge.textContent = lbl;
+        ui.rxBadge.style.color = col;
+        ui.mRx.style.color = col;
+      }
+
+      const sliderDefs = [
+        { k: 'speed', fmt: (v) => Math.round(v) },
+        { k: 'handling', fmt: (v) => Math.round(v) },
+        { k: 'density', fmt: (v) => v.toFixed(1) },
+        { k: 'hitbox', fmt: (v) => '%' + Math.round(v) },
+        { k: 'reward', fmt: (v) => v.toFixed(2) + 'x' }
+      ];
+
+      function syncSliders() {
+        sliderDefs.forEach(({ k, fmt }) => {
+          document.getElementById('sl-' + k).value = cfg[k];
+          document.getElementById('val-' + k).textContent = fmt(cfg[k]);
+        });
+        updateMetrics();
+      }
+
+      sliderDefs.forEach(({ k, fmt }) => {
+        const el = document.getElementById('sl-' + k);
+        el.addEventListener('input', () => {
+          cfg[k] = parseFloat(el.value);
+          document.getElementById('val-' + k).textContent = fmt(cfg[k]);
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('selected'));
+          ui.note.innerHTML = '<strong>🎛️ Manuel Denge:</strong> Hız, çeviklik veya <em>Hitbox Boyutu</em> ile oynayarak oyunun adil mi yoksa kırık mı hissettirdiğini anında test edin.';
+          updateMetrics();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          Object.assign(cfg, p);
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          ui.note.innerHTML = p.note;
+          syncSliders();
+        });
+      });
+
+      const btnHitbox = document.getElementById('btn-hitbox');
+      btnHitbox.addEventListener('click', () => {
+        state.showHitbox = !state.showHitbox;
+        hitboxWire.visible = state.showHitbox;
+        btnHitbox.classList.toggle('active', state.showHitbox);
+        btnHitbox.textContent = state.showHitbox ? '📦 Hitbox Göster: AÇIK' : '📦 Hitbox Göster: KAPALI';
+      });
+
+      const btnAuto = document.getElementById('btn-autopilot');
+      btnAuto.addEventListener('click', () => {
+        state.autopilot = !state.autopilot;
+        btnAuto.classList.toggle('active', state.autopilot);
+        btnAuto.textContent = state.autopilot ? '🤖 Oto-Pilot: AÇIK' : '🤖 Oto-Pilot: KAPALI';
+      });
+
+      const btnPause = document.getElementById('btn-pause');
+      function togglePause() {
+        if (state.gameOver) return;
+        state.paused = !state.paused;
+        btnPause.classList.toggle('active', state.paused);
+        btnPause.textContent = state.paused ? '▶️ Devam Et' : '⏸️ Duraklat';
+      }
+      btnPause.addEventListener('click', togglePause);
+
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        soundOn = !soundOn;
+        btnSound.classList.toggle('active', soundOn);
+        btnSound.textContent = soundOn ? '🔊 Ses' : '🔇 Sessiz';
+      });
+
+      function togglePanel() {
+        const c = ui.panel.classList.toggle('collapsed');
+        ui.openBtn.style.display = c ? 'inline-flex' : 'none';
+      }
+      document.getElementById('btn-hide-panel').addEventListener('click', togglePanel);
+      ui.openBtn.addEventListener('click', togglePanel);
+
+      function resetGame() {
+        obstacles.forEach((o) => scene.remove(o.mesh));
+        obstacles.length = 0;
+        orbs.forEach((o) => scene.remove(o.mesh));
+        orbs.length = 0;
+        particles.forEach((p) => scene.remove(p.mesh));
+        particles.length = 0;
+
+        shipGroup.position.set(0, 0.8, 0);
+        shipGroup.rotation.set(0, 0, 0);
+        state.lives = 3;
+        state.score = 0;
+        state.combo = 1;
+        state.vy = 0;
+        state.grounded = true;
+        state.autoTargetX = 0;
+        state.smoothMove = 0;
+        state.invuln = 0;
+        state.paused = false;
+        state.gameOver = false;
+        btnPause.classList.remove('active');
+        btnPause.textContent = '⏸️ Duraklat';
+        ui.gameover.style.display = 'none';
+        updateHud();
+      }
+      document.getElementById('btn-reset').addEventListener('click', resetGame);
+      document.getElementById('btn-restart-modal').addEventListener('click', resetGame);
+
+      function updateHud() {
+        ui.hearts.textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+        ui.score.textContent = Math.floor(state.score);
+        ui.combo.textContent = state.combo.toFixed(1) + 'x';
+      }
+
+      syncSliders();
+      updateHud();
+
+      // ==========================================
+      // 7. ANA OYUN DÖNGÜSÜ
+      // ==========================================
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        const turbo = keys['shift'] && !state.paused && !state.gameOver;
+        const curSpeed = cfg.speed * (turbo ? 1.45 : 1.0);
+
+        if (!state.paused && !state.gameOver) {
+          if (state.invuln > 0) state.invuln -= dt;
+
+          // İlerleyen skor
+          state.score += curSpeed * dt * 0.5 * state.combo;
+          ui.speed.textContent = Math.round(curSpeed * 10);
+
+          // Dinamik FOV (hızlandıkça hız hissi artar!)
+          const targetFov = 58 + Math.min(24, (curSpeed - 15) * 0.32);
+          camera.fov += (targetFov - camera.fov) * 0.08;
+          camera.updateProjectionMatrix();
+
+          // Zemin & sütun akışı
+          for (const g of grids) {
+            g.position.z += curSpeed * dt;
+            if (g.position.z > 55) g.position.z -= 180;
+          }
+          for (const p of pillars) {
+            p.position.z += curSpeed * dt;
+            if (p.position.z > 14) p.position.z -= 168;
+          }
+
+          // Motor alevi titreşimi
+          thruster.scale.set(1, 0.85 + Math.random() * 0.55 * (turbo ? 1.6 : 1), 1);
+
+          // Oyuncu Yatay Hareketi
+          let moveDir = 0;
+          if (keys['a'] || keys['arrowleft']) moveDir -= 1;
+          if (keys['d'] || keys['arrowright']) moveDir += 1;
+
+          // Akıllı & Pürüzsüz Oto-Pilot (şerit puanlama + yumuşak takip)
+          if (state.autopilot && moveDir === 0) {
+            const minX = -ROAD_HALF + 1.4;
+            const maxX = ROAD_HALF - 1.4;
+            let bestX = shipGroup.position.x;
+            let bestScore = -Infinity;
+
+            // Yolda 13 aday pozisyonu değerlendir
+            const samples = 13;
+            for (let s = 0; s < samples; s++) {
+              const candX = minX + (s / (samples - 1)) * (maxX - minX);
+              let score = -Math.abs(candX - shipGroup.position.x) * 0.35 - Math.abs(candX) * 0.08;
+
+              for (const o of obstacles) {
+                const z = o.mesh.position.z;
+                if (z < 2.0 && z > -38) {
+                  const safeDist = o.w * 0.5 + 1.45;
+                  const dx = Math.abs(candX - o.mesh.position.x);
+                  if (dx < safeDist) {
+                    const urgency = 1 / Math.max(2.5, -z + 3.0);
+                    score -= (safeDist - dx) * 140 * urgency;
+                  }
+                }
+              }
+
+              // Güvenli bölgedeki altın kürelere hafif yönel
+              for (const orb of orbs) {
+                const z = orb.mesh.position.z;
+                if (z < 0 && z > -28 && orb.mesh.position.y < 1.5) {
+                  const dx = Math.abs(candX - orb.mesh.position.x);
+                  if (dx < 1.2) score += 2.2;
+                }
+              }
+
+              if (score > bestScore) {
+                bestScore = score;
+                bestX = candX;
+              }
+            }
+
+            // Hedef X'i yumuşak güncelle (ani sıçramayı önler)
+            state.autoTargetX += (bestX - state.autoTargetX) * Math.min(1, dt * 8);
+
+            const err = state.autoTargetX - shipGroup.position.x;
+            if (Math.abs(err) > 0.12) {
+              moveDir = Math.max(-1, Math.min(1, err * 1.15));
+            }
+
+            // Önümüzde hemen çarpmak üzere alçak engel varsa zıpla
+            if (state.grounded) {
+              for (const o of obstacles) {
+                const z = o.mesh.position.z;
+                if (o.h < 1.3 && z > -10 && z < -2 && Math.abs(o.mesh.position.x - shipGroup.position.x) < o.w * 0.5 + 0.9) {
+                  state.vy = 13.5;
+                  state.grounded = false;
+                  break;
+                }
+              }
+            }
+          }
+
+          // Hareket ve yatma yumuşatması
+          state.smoothMove += (moveDir - state.smoothMove) * Math.min(1, dt * 14);
+          shipGroup.position.x += state.smoothMove * cfg.handling * dt;
+          shipGroup.position.x = Math.max(-ROAD_HALF + 1.2, Math.min(ROAD_HALF - 1.2, shipGroup.position.x));
+
+          // Gemi yatma (banking) animasyonu
+          const targetRoll = -state.smoothMove * 0.36;
+          shipGroup.rotation.z += (targetRoll - shipGroup.rotation.z) * 0.16;
+
+          // Zıplama & Yerçekimi
+          if (!state.grounded) {
+            state.vy -= 34 * dt;
+            shipGroup.position.y += state.vy * dt;
+            if (shipGroup.position.y <= 0.8) {
+              shipGroup.position.y = 0.8;
+              state.vy = 0;
+              state.grounded = true;
+            }
+          }
+
+          // Engel Spawn
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnObstacle();
+            state.spawnTimer = 1 / Math.max(0.4, cfg.density);
+          }
+
+          // Hitbox boyutları (ayarlanabilir tolerans!)
+          const hbFactor = cfg.hitbox / 100;
+          const shipHalfX = 1.0 * hbFactor;
+          const shipHalfY = 0.38 * hbFactor;
+          const shipHalfZ = 1.0 * hbFactor;
+
+          // Engeller güncelleme & çarpışma
+          for (let i = obstacles.length - 1; i >= 0; i--) {
+            const o = obstacles[i];
+            o.mesh.position.z += curSpeed * dt;
+
+            const dx = Math.abs(o.mesh.position.x - shipGroup.position.x);
+            const dy = Math.abs(o.mesh.position.y - shipGroup.position.y);
+            const dz = Math.abs(o.mesh.position.z - shipGroup.position.z);
+
+            const hitX = o.w * 0.5 + shipHalfX;
+            const hitY = o.h * 0.5 + shipHalfY;
+            const hitZ = o.d * 0.5 + shipHalfZ;
+
+            if (dx < hitX && dy < hitY && dz < hitZ) {
+              if (state.invuln <= 0) {
+                state.lives -= 1;
+                state.combo = 1;
+                state.invuln = 1.1;
+                state.shake = 0.65;
+                SFX.hit();
+                spawnBurst(shipGroup.position, 0xfb7185, 16);
+                ui.flash.style.opacity = '1';
+                setTimeout(() => { ui.flash.style.opacity = '0'; }, 160);
+
+                if (state.lives <= 0) {
+                  state.gameOver = true;
+                  ui.gameoverStats.innerHTML =
+                    'Skor: <strong>' + Math.floor(state.score) + '</strong><br/>Hız veya Hitbox Toleransını değiştirerek farkı gözlemleyebilirsiniz.';
+                  ui.gameover.style.display = 'flex';
+                }
+              }
+              scene.remove(o.mesh);
+              obstacles.splice(i, 1);
+              continue;
+            }
+
+            // Kıl payı geçiş (Near-Miss bonusu!)
+            if (!o.nearMissed && o.mesh.position.z > 0.5 && dx < hitX + 0.9 && dy < hitY + 0.8) {
+              o.nearMissed = true;
+              state.score += 45 * cfg.reward;
+              state.combo = Math.min(5, state.combo + 0.2);
+              SFX.nearMiss();
+            }
+
+            if (o.mesh.position.z > 14) {
+              scene.remove(o.mesh);
+              obstacles.splice(i, 1);
+            }
+          }
+
+          // Ödül Küreleri
+          for (let i = orbs.length - 1; i >= 0; i--) {
+            const orb = orbs[i];
+            orb.mesh.position.z += curSpeed * dt;
+            orb.mesh.rotation.y += dt * 3.2;
+            orb.mesh.rotation.x += dt * 1.6;
+
+            if (orb.mesh.position.distanceTo(shipGroup.position) < 1.55) {
+              state.score += 100 * cfg.reward * state.combo;
+              state.combo = Math.min(5, state.combo + 0.25);
+              SFX.orb();
+              spawnBurst(orb.mesh.position, 0xfbbf24, 10);
+              scene.remove(orb.mesh);
+              orbs.splice(i, 1);
+              continue;
+            }
+
+            if (orb.mesh.position.z > 14) {
+              scene.remove(orb.mesh);
+              orbs.splice(i, 1);
+            }
+          }
+
+          // Parçacıklar
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.z += p.vz * dt;
+            p.vy -= 18 * dt;
+            p.life -= dt;
+            p.mat.opacity = Math.max(0, p.life / p.maxLife);
+            if (p.life <= 0) {
+              scene.remove(p.mesh);
+              particles.splice(i, 1);
+            }
+          }
+
+          // Hasar sonrası yanıp sönme
+          shipGroup.visible = state.invuln <= 0 || Math.floor(state.invuln * 18) % 2 === 0;
+
+          updateHud();
+        }
+
+        // Kamera takip + sarsıntı
+        let sx = 0, sy = 0;
+        if (state.shake > 0) {
+          sx = (Math.random() - 0.5) * state.shake * 1.1;
+          sy = (Math.random() - 0.5) * state.shake * 1.1;
+          state.shake = Math.max(0, state.shake - dt * 2.5);
+        }
+        camera.position.x += (shipGroup.position.x * 0.42 - camera.position.x) * 0.1 + sx;
+        camera.position.y += (4.3 + (shipGroup.position.y - 0.8) * 0.35 - camera.position.y) * 0.1 + sy;
+        camera.lookAt(shipGroup.position.x * 0.25, 1.1, -18);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
