@@ -310,6 +310,72 @@
     .ov-num { font-size: 11px; font-weight: 800; color: #94a3b8; margin-bottom: 4px; }
     .ov-title { font-size: 14px; font-weight: 700; }
 
+    /* Slayt 17: Meksika Dalgası RGB Teşekkür Ederiz */
+    .slide.thanks-slide {
+      background: radial-gradient(circle at 50% 45%, #161030 0%, #070914 70%, #03040a 100%);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .wave-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+      font-size: clamp(44px, 7.2vw, 96px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      user-select: none;
+    }
+
+    .wave-char {
+      display: inline-block;
+      animation:
+        mexicanWave 1.5s ease-in-out infinite,
+        rgbCycle 3.2s linear infinite;
+      will-change: transform, color, text-shadow;
+    }
+
+    .wave-space {
+      display: inline-block;
+      width: 0.42em;
+    }
+
+    @keyframes mexicanWave {
+      0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+      25% { transform: translateY(-34px) scale(1.18) rotate(-4deg); }
+      50% { transform: translateY(6px) scale(0.96) rotate(2deg); }
+      75% { transform: translateY(0) scale(1) rotate(0deg); }
+    }
+
+    @keyframes rgbCycle {
+      0%   { color: #ff3b5c; text-shadow: 0 0 24px rgba(255, 59, 92, 0.85), 0 0 50px rgba(255, 59, 92, 0.45); }
+      20%  { color: #ffb800; text-shadow: 0 0 24px rgba(255, 184, 0, 0.85), 0 0 50px rgba(255, 184, 0, 0.45); }
+      40%  { color: #22ff88; text-shadow: 0 0 24px rgba(34, 255, 136, 0.85), 0 0 50px rgba(34, 255, 136, 0.45); }
+      60%  { color: #22d3ee; text-shadow: 0 0 24px rgba(34, 211, 238, 0.85), 0 0 50px rgba(34, 211, 238, 0.45); }
+      80%  { color: #c084fc; text-shadow: 0 0 24px rgba(192, 132, 252, 0.85), 0 0 50px rgba(192, 132, 252, 0.45); }
+      100% { color: #ff3b5c; text-shadow: 0 0 24px rgba(255, 59, 92, 0.85), 0 0 50px rgba(255, 59, 92, 0.45); }
+    }
+
+    .thanks-sub {
+      margin-top: 34px;
+      font-size: clamp(15px, 1.5vw, 21px);
+      color: #cbd5e1;
+      letter-spacing: 0.1em;
+      font-weight: 500;
+    }
+
+    .thanks-q {
+      margin-top: 14px;
+      font-size: clamp(14px, 1.3vw, 18px);
+      color: #64748b;
+    }
+
+    .thanks-slide .slide-footer { color: #64748b; }
+    .thanks-slide .slide-footer .num { color: #e2e8f0; }
+
     @media (max-width: 900px) {
       .slide { padding: 24px 24px 48px 24px; }
       .two-col, .demo-cards { grid-template-columns: 1fr; }
@@ -948,9 +1014,17 @@
       <iframe class="demo-frame" title="Star Striker 3D"></iframe>
     </section>
 
-    <!-- SLAYT 15: CANLI DEMO 3 -->
+    <!-- SLAYT 16: CANLI DEMO 3 -->
     <section class="slide demo-slide" data-name="🎮 Demo 3: Neon Breaker 3D" data-demo="neon-breaker-3d.html">
       <iframe class="demo-frame" title="Neon Breaker 3D"></iframe>
+    </section>
+
+    <!-- SLAYT 17: MEKSİKA DALGASI RGB TEŞEKKÜR EDERİZ -->
+    <section class="slide thanks-slide" data-name="🌈 Teşekkür Ederiz!">
+      <div id="wave-text" class="wave-wrap"></div>
+      <div class="thanks-sub">İBRAHİM EFE ERDURAN • BUĞRA YİĞİTUŞAĞI • YİĞİT TÜRKOĞLU • EMİRCAN KARDAŞ</div>
+      <div class="thanks-q">Dinlediğiniz için teşekkürler — Sorularınız?</div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">17</span></div>
     </section>
 
   </main>
@@ -965,6 +1039,21 @@
       const progressEl = document.getElementById('progress-fill');
       const ovModal = document.getElementById('overview-modal');
       const ovGrid = document.getElementById('ov-grid');
+
+      // Meksika Dalgası RGB Teşekkür Ederiz harflerini oluştur
+      const waveEl = document.getElementById('wave-text');
+      const thanksStr = 'TEŞEKKÜR EDERİZ!';
+      Array.from(thanksStr).forEach((ch, idx) => {
+        const sp = document.createElement('span');
+        if (ch === ' ') {
+          sp.className = 'wave-space';
+        } else {
+          sp.className = 'wave-char';
+          sp.textContent = ch;
+          sp.style.animationDelay = `${(idx * 0.085).toFixed(3)}s, ${(idx * -0.18).toFixed(3)}s`;
+        }
+        waveEl.appendChild(sp);
+      });
 
       // Slayt listesi oluştur
       slides.forEach((s, i) => {
