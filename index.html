@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simülasyon ve Oyun Dengeleme II — İnteraktif HTML Sunumu</title>
+  <style>
+    :root {
+      --bg: #d8d6d3;
+      --surface: #eceae7;
+      --surface-alt: #e1dfdc;
+      --title: #3b4740;
+      --text: #2b302c;
+      --muted: #5b635e;
+      --border: #b8b5b0;
+      --callout: #cac8c4;
+      --dark-bg: #070b14;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1c201e;
+      color: var(--text);
+      font-family: 'Segoe UI', Calibri, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Üst İnce Kontrol Çubuğu (Sunum Modu) */
+    .topbar {
+      height: 44px;
+      background: rgba(24, 29, 26, 0.96);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: #cbd5e1; }
+    .topbar-center { display: flex; align-items: center; gap: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.18); border-color: #38bdf8; }
+    .nav-btn.accent { background: #3b4740; border-color: #6b7d72; }
+    .nav-btn.demo-pill { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+
+    .slide-counter {
+      font-size: 12.5px;
+      font-weight: 800;
+      min-width: 62px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: #e2e8f0;
+    }
+
+    /* İlerleme Çubuğu */
+    .progress-bar {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      width: 100%;
+      flex-shrink: 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #5c7366, #38bdf8);
+      width: 6.6%;
+      transition: width 0.25s ease;
+    }
+
+    /* Slayt Sahnesi */
+    .stage {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 48px 68px 56px 68px;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+      justify-content: flex-start;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+    }
+
+    /* Demo Slaytı (Tam Alan iframe) */
+    .slide.demo-slide {
+      padding: 0;
+      background: var(--dark-bg);
+      overflow: hidden;
+    }
+
+    .demo-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Tipografi */
+    .slide-title {
+      font-size: clamp(28px, 3.3vw, 44px);
+      font-weight: 800;
+      color: var(--title);
+      margin-bottom: 24px;
+      letter-spacing: -0.01em;
+    }
+
+    .cover-wrap {
+      margin: auto;
+      text-align: center;
+      max-width: 900px;
+    }
+
+    .cover-title {
+      font-size: clamp(38px, 5vw, 66px);
+      font-weight: 900;
+      color: var(--title);
+      line-height: 1.12;
+      margin-bottom: 44px;
+    }
+
+    .authors {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: clamp(16px, 1.7vw, 22px);
+      letter-spacing: 0.14em;
+      color: var(--title);
+      font-weight: 500;
+    }
+
+    .body-list {
+      list-style: disc;
+      padding-left: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      font-size: clamp(16px, 1.55vw, 22px);
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .body-list li strong { color: var(--title); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .diagram-card {
+      background: #e3e1de;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    .diagram-card svg { width: 100%; height: auto; max-height: 58vh; }
+
+    /* Tablolar */
+    table.sunum-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: clamp(14px, 1.3vw, 18px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    table.sunum-tbl th {
+      background: var(--title);
+      color: #f5f5f4;
+      text-align: left;
+      padding: 14px 16px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+
+    table.sunum-tbl td {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    table.sunum-tbl tr:nth-child(odd) td { background: var(--surface); }
+    table.sunum-tbl tr:nth-child(even) td { background: var(--surface-alt); }
+    table.sunum-tbl td:first-child { font-weight: 800; color: var(--title); }
+
+    /* Vurgu Kutusu */
+    .callout {
+      margin-top: auto;
+      background: var(--callout);
+      border-left: 5px solid var(--title);
+      border-radius: 10px;
+      padding: 15px 20px;
+      font-size: clamp(15px, 1.35vw, 19px);
+      line-height: 1.48;
+      color: var(--text);
+    }
+    .callout strong { color: var(--title); }
+
+    /* Demo Kartları (Slayt 12) */
+    .demo-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .d-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .d-card:hover {
+      border-color: var(--title);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.1);
+    }
+    .d-card h3 { color: var(--title); font-size: 19px; }
+    .d-card p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .d-card .go { margin-top: auto; font-size: 13px; font-weight: 800; color: #0284c7; }
+
+    /* Altbilgi */
+    .slide-footer {
+      position: absolute;
+      left: 68px;
+      right: 68px;
+      bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .slide-footer .num { font-weight: 800; color: var(--title); font-size: 15px; }
+
+    /* Slayt Menü Drawer */
+    #overview-modal {
+      position: fixed;
+      inset: 47px 0 0 0;
+      background: rgba(15, 20, 18, 0.92);
+      backdrop-filter: blur(10px);
+      z-index: 40;
+      display: none;
+      padding: 28px 40px;
+      overflow-y: auto;
+    }
+    .ov-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .ov-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      padding: 14px;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ov-item:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .ov-item.current { border-color: #34d399; background: rgba(52, 211, 153, 0.16); }
+    .ov-num { font-size: 11px; font-weight: 800; color: #94a3b8; margin-bottom: 4px; }
+    .ov-title { font-size: 14px; font-weight: 700; }
+
+    @media (max-width: 900px) {
+      .slide { padding: 24px 24px 48px 24px; }
+      .two-col, .demo-cards { grid-template-columns: 1fr; }
+      .slide-footer { left: 24px; right: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Üst Sunum Çubuğu -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span>📊 Simülasyon ve Oyun Dengeleme II</span>
+    </div>
+    <div class="topbar-center">
+      <button id="btn-prev" class="nav-btn">◀ Önceki</button>
+      <span id="counter" class="slide-counter">1 / 15</span>
+      <button id="btn-next" class="nav-btn accent">Sonraki ▶</button>
+    </div>
+    <div class="topbar-right">
+      <button id="btn-go-demos" class="nav-btn demo-pill">🎮 Canlı Demolar</button>
+      <button id="btn-overview" class="nav-btn">☰ Slaytlar</button>
+      <button id="btn-fs" class="nav-btn">⛶ Tam Ekran</button>
+    </div>
+  </header>
+  <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+
+  <!-- Slayt Listesi Overlay -->
+  <div id="overview-modal">
+    <div class="ov-grid" id="ov-grid"></div>
+  </div>
+
+  <!-- Ana Sahne -->
+  <main class="stage">
+
+    <!-- SLAYT 1: KAPAK -->
+    <section class="slide active" data-name="Kapak">
+      <div class="cover-wrap">
+        <h1 class="cover-title">Simülasyon ve Oyun<br/>Dengeleme II</h1>
+        <div class="authors">
+          <span>İBRAHİM EFE ERDURAN</span>
+          <span>BUĞRA YİĞİTUŞAĞI</span>
+          <span>YİĞİT TÜRKOĞLU</span>
+          <span>EMİRCAN KARDAŞ</span>
+        </div>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">1</span></div>
+    </section>
+
+    <!-- SLAYT 2: SIMWAR HAKKINDA -->
+    <section class="slide" data-name="SimWar Hakkında">
+      <h2 class="slide-title">SimWar Hakkında:</h2>
+      <ul class="body-list" style="max-width:1050px; margin-top:16px;">
+        <li>
+          Çerçevenin yeni oyun tasarımlarındaki değerini göstermek için, hiç geliştirilmemiş olsa da oyun tasarım topluluğunda iyi bilinen <em>SimWar</em>'ı inceleyeceğiz. İlk kez 2003 Oyun Geliştiricileri Konferansı'nda <em>SimCity</em> ve <em>The Sims</em>'in yaratıcısı Will Wright tarafından sunulan SimWar; yalnızca fabrikalar, hareketsiz savunma birimleri ve hareketli saldırı birimlerinden oluşan varsayımsal ve minimalist bir savaş oyunudur. Bu birimler fabrikaların ürettiği ortak bir kaynakla inşa edilir ve oyuncunun fabrika sayısı arttıkça kaynak üretimi de artar.
+        </li>
+      </ul>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">2</span></div>
+    </section>
+
+    <!-- SLAYT 3: BİRİMLER & MALİYETLER -->
+    <section class="slide" data-name="SimWar Birimler ve Maliyet">
+      <h2 class="slide-title">SimWar Birimleri ve Maliyet Dengesi</h2>
+      <div class="two-col">
+        <div class="diagram-card">
+          <svg viewBox="0 0 460 320" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+              </marker>
+            </defs>
+            <!-- FABRİKA (Üst) -->
+            <g transform="translate(178,18)">
+              <!-- Bacalar -->
+              <polygon points="8,36 12,4 20,4 24,36" fill="#3a6b48" stroke="#0f172a" stroke-width="2"/>
+              <polygon points="28,36 32,8 39,8 43,36" fill="#3a6b48" stroke="#0f172a" stroke-width="2"/>
+              <!-- Ana Bina -->
+              <rect x="4" y="34" width="76" height="44" fill="#3a6b48" stroke="#0f172a" stroke-width="2.2"/>
+              <polygon points="4,34 22,22 22,34 40,22 40,34 58,22 58,34 80,34" fill="#2e5639" stroke="#0f172a" stroke-width="1.8"/>
+              <!-- Pencereler -->
+              <rect x="12" y="46" width="12" height="10" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.2"/>
+              <rect x="30" y="46" width="12" height="10" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.2"/>
+              <rect x="48" y="46" width="12" height="10" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.2"/>
+              <rect x="65" y="46" width="10" height="22" fill="#1e293b"/>
+            </g>
+            <text x="272" y="40" fill="#0f172a" font-weight="700" font-size="18">Cost: 5</text>
+
+            <!-- İki Patlama (Fabrikanın altında) -->
+            <polygon points="188,82 195,97 211,93 200,106 213,118 196,115 190,130 183,115 167,119 177,106 165,94 181,97" fill="#f97316" stroke="#0f172a" stroke-width="2"/>
+            <polygon points="188,92 192,101 201,100 194,107 199,114 190,111 188,119 184,111 176,114 181,107 175,100 184,101" fill="#facc15"/>
+
+            <polygon points="256,82 263,97 279,93 268,106 281,118 264,115 258,130 251,115 235,119 245,106 233,94 249,97" fill="#f97316" stroke="#0f172a" stroke-width="2"/>
+            <polygon points="256,92 260,101 269,100 262,107 267,114 258,111 256,119 252,111 244,114 249,107 243,100 252,101" fill="#facc15"/>
+
+            <!-- SAVUNMA (Sol Alt - Siper / Topçu Kulesi) -->
+            <g transform="translate(52,226)">
+              <!-- Kum torbaları -->
+              <ellipse cx="20" cy="46" rx="14" ry="7" fill="#a8a29e" stroke="#0f172a" stroke-width="1.6"/>
+              <ellipse cx="42" cy="48" rx="14" ry="7" fill="#a8a29e" stroke="#0f172a" stroke-width="1.6"/>
+              <ellipse cx="64" cy="46" rx="14" ry="7" fill="#a8a29e" stroke="#0f172a" stroke-width="1.6"/>
+              <!-- Zırhlı gövde -->
+              <polygon points="14,42 24,14 60,14 70,42" fill="#4b6b52" stroke="#0f172a" stroke-width="2"/>
+              <rect x="28" y="4" width="28" height="14" rx="4" fill="#3a5941" stroke="#0f172a" stroke-width="2"/>
+              <!-- Çift namlu -->
+              <line x1="54" y1="8" x2="78" y2="2" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+              <line x1="54" y1="14" x2="78" y2="10" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <text x="36" y="232" fill="#0f172a" font-weight="700" font-size="18">Cost: 1</text>
+
+            <!-- SALDIRI (Sağ Alt - Tank) -->
+            <g transform="translate(310,236)">
+              <!-- Palet -->
+              <rect x="6" y="26" width="84" height="18" rx="9" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+              <circle cx="18" cy="35" r="5" fill="#94a3b8"/>
+              <circle cx="34" cy="35" r="5" fill="#94a3b8"/>
+              <circle cx="50" cy="35" r="5" fill="#94a3b8"/>
+              <circle cx="66" cy="35" r="5" fill="#94a3b8"/>
+              <circle cx="80" cy="35" r="5" fill="#94a3b8"/>
+              <!-- Gövde & Kule -->
+              <polygon points="12,26 20,14 82,14 88,26" fill="#3f734c" stroke="#0f172a" stroke-width="2"/>
+              <rect x="36" y="2" width="32" height="13" rx="4" fill="#345f3f" stroke="#0f172a" stroke-width="2"/>
+              <!-- Tank Namlusu (Sola dönük) -->
+              <line x1="36" y1="8" x2="0" y2="8" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+            </g>
+            <text x="372" y="232" fill="#0f172a" font-weight="700" font-size="18">Cost: 2</text>
+
+            <!-- Oklar -->
+            <line x1="112" y1="226" x2="178" y2="128" stroke="#0f172a" stroke-width="4.5" marker-end="url(#arr)"/>
+            <line x1="332" y1="226" x2="266" y2="128" stroke="#0f172a" stroke-width="4.5" marker-end="url(#arr)"/>
+            <line x1="142" y1="258" x2="302" y2="258" stroke="#0f172a" stroke-width="4.5" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+            <!-- Alt 50/50 Patlama -->
+            <text x="222" y="220" text-anchor="middle" fill="#0f172a" font-weight="700" font-size="17">50/50</text>
+            <polygon points="222,232 229,247 245,243 234,256 247,268 230,265 224,280 217,265 201,269 211,256 199,244 215,247" fill="#f97316" stroke="#0f172a" stroke-width="2"/>
+            <polygon points="222,242 226,251 235,250 228,257 233,264 224,261 222,269 218,261 210,264 215,257 209,250 218,251" fill="#facc15"/>
+          </svg>
+        </div>
+        <ul class="body-list">
+          <li>Birimler, fabrikaların ürettiği ortak bir kaynağın harcanmasıyla inşa edilir.</li>
+          <li>Oyuncunun sahip olduğu fabrika sayısı arttıkça, yeni birimler üretmek için kullanabileceği kaynak miktarı da artar.</li>
+          <li>Harita üzerinde yalnızca saldırı birimleri hareket edebilir.</li>
+          <li>Bir saldırı birimi düşman savunma birimiyle karşılaştığında, taraflardan birinin diğerini yok etme olasılığı <strong>%50</strong>'dir.</li>
+        </ul>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">3</span></div>
+    </section>
+
+    <!-- SLAYT 4: WILL WRIGHT & RTS DİNAMİKLERİ -->
+    <section class="slide" data-name="Taş-Kağıt-Makas ve Strateji">
+      <h2 class="slide-title" style="font-size:clamp(22px,2.4vw,32px); line-height:1.35;">
+        Will Wright, bu minimalist oyunun bile oyunculara ilgi çekici seçimler ve klasik gerçek zamanlı strateji (RTS) dinamikleri sunduğunu savunmuştur. Öne çıkan iki temel nokta şunlardır:
+      </h2>
+      <ul class="body-list" style="margin-top:20px;">
+        <li>
+          <strong>Taş-Kağıt-Makas Mekaniği:</strong> Üç birim arasında doğrudan bir denge vardır. Fabrika savunmayı, savunma saldırı birimlerini, saldırı birimleri ise fabrikaları alt eder. Bu durum oyuncuları sürekli rakibin hamlelerine göre karar almaya iter.
+        </li>
+        <li>
+          <strong>Strateji Çeşitliliği (Kısa vs. Uzun Vadeli Riskler):</strong> Oyun, RTS türünün iki klasik taktiği olan <em>"kaplumbağa"</em> ve <em>"acele etme"</em> stratejilerini doğurur. Kaplumbağa taktiğinde oyuncu savunmasını ve üretimini geliştirip ileride büyük bir saldırı yapmaya odaklanırken; yüksek riskli acele etme (rush) taktiğinde rakip hazırlanmadan erken saldırıyla oyunu bitirmeye çalışır ve bu yöntem daha yüksek hız ile beceri gerektirir.
+        </li>
+      </ul>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">4</span></div>
+    </section>
+
+    <!-- SLAYT 5: SIMWAR'İ MODELLEME (ÜRETİM) -->
+    <section class="slide" data-name="SimWar'i Modelleme (Üretim)">
+      <h2 class="slide-title">SimWar'i Modelleme</h2>
+      <div class="two-col">
+        <ul class="body-list">
+          <li>Üretim mekaniğini kurgularken, oyuncunun elinde biriken kaynakları göstermek adına bir kaynak havuzu (<strong>Resources</strong>) oluşturulur.</li>
+          <li>Bu ana havuz, oyuncunun kullanımına sunulmayı bekleyen ve henüz toplanmamış kaynakları barındıran otomatik bir kaynak noktası tarafından beslenir.</li>
+          <li>Başlangıçta 0 olan üretim hızı, oyuncunun oyuna eklediği her yeni fabrikayla birlikte <strong>0,25</strong> oranında artış gösterir.</li>
+        </ul>
+        <div class="diagram-card">
+          <svg viewBox="0 0 430 310" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e1b4b"/>
+              </marker>
+            </defs>
+            <!-- 100* Havuzu -->
+            <circle cx="68" cy="222" r="36" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <text x="68" y="230" text-anchor="middle" fill="#1e1b4b" font-weight="700" font-size="24">100</text>
+            <text x="106" y="198" fill="#1e1b4b" font-weight="900" font-size="26">*</text>
+
+            <!-- Resources Havuzu (İçinde 4 jeton yığını) -->
+            <circle cx="340" cy="222" r="36" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <circle cx="320" cy="226" r="10" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.5"/>
+            <circle cx="320" cy="217" r="10" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.5"/>
+            <circle cx="320" cy="208" r="10" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.5"/>
+            <circle cx="320" cy="199" r="10" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.5"/>
+            <text x="340" y="286" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="20">Resources</text>
+
+            <!-- Factories Havuzu (İçinde 1 jeton) -->
+            <circle cx="204" cy="84" r="36" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <circle cx="182" cy="84" r="10" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.5"/>
+            <text x="204" y="34" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="20">Factories</text>
+
+            <!-- BuildF Çift Üçgen Converter -->
+            <polygon points="318,52 368,84 318,116" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <polygon points="325,62 356,84 325,106" fill="none" stroke="#1e1b4b" stroke-width="2"/>
+            <line x1="340" y1="50" x2="340" y2="118" stroke="#1e1b4b" stroke-width="2.5"/>
+            <text x="340" y="34" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="20">BuildF</text>
+
+            <!-- Bağlantılar -->
+            <line x1="106" y1="222" x2="298" y2="222" stroke="#1e1b4b" stroke-width="3" marker-end="url(#arrB)"/>
+            <text x="204" y="208" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="18">0.25</text>
+
+            <line x1="340" y1="184" x2="340" y2="122" stroke="#1e1b4b" stroke-width="3" marker-end="url(#arrB)"/>
+            <text x="362" y="156" fill="#1e1b4b" font-weight="600" font-size="18">5</text>
+
+            <line x1="312" y1="84" x2="246" y2="84" stroke="#1e1b4b" stroke-width="3" marker-end="url(#arrB)"/>
+
+            <!-- Kesikli State Connection -->
+            <line x1="204" y1="122" x2="204" y2="188" stroke="#1e1b4b" stroke-width="2.5" stroke-dasharray="6,6" marker-end="url(#arrB)"/>
+            <text x="155" y="158" fill="#1e1b4b" font-weight="600" font-size="18">+0.25</text>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">5</span></div>
+    </section>
+
+    <!-- SLAYT 6: KAYNAK & BİRİM ÜRETİMİ -->
+    <section class="slide" data-name="Ortak Kaynak ve Saldırı">
+      <h2 class="slide-title">Kaynak Kullanımı, Savunma ve Saldırı</h2>
+      <div class="two-col">
+        <div class="diagram-card">
+          <svg viewBox="0 0 360 390" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e1b4b"/>
+              </marker>
+              <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+              </marker>
+            </defs>
+            <!-- Resources (İçinde jeton yığınları) -->
+            <text x="180" y="22" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="18">Resources</text>
+            <circle cx="180" cy="64" r="32" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <circle cx="164" cy="66" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+            <circle cx="164" cy="58" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+            <circle cx="164" cy="50" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+            <circle cx="180" cy="66" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+            <circle cx="180" cy="58" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+            <circle cx="196" cy="66" r="8" fill="#2e2a72" stroke="#c7d2fe" stroke-width="1.2"/>
+
+            <!-- BuildD (Turkuaz Çift Üçgen + &) -->
+            <polygon points="56,120 102,148 56,176" fill="#fff" stroke="#0d9488" stroke-width="3"/>
+            <polygon points="63,130 90,148 63,166" fill="none" stroke="#0d9488" stroke-width="2"/>
+            <line x1="76" y1="118" x2="76" y2="178" stroke="#0d9488" stroke-width="2.2"/>
+            <text x="104" y="175" fill="#0d9488" font-weight="800" font-size="18">&amp;</text>
+            <text x="76" y="198" text-anchor="middle" fill="#0d9488" font-weight="700" font-size="17">BuildD</text>
+
+            <!-- BuildO (Yeşil Çift Üçgen + &) -->
+            <polygon points="258,120 304,148 258,176" fill="#fff" stroke="#15803d" stroke-width="3"/>
+            <polygon points="265,130 292,148 265,166" fill="none" stroke="#15803d" stroke-width="2"/>
+            <line x1="278" y1="118" x2="278" y2="178" stroke="#15803d" stroke-width="2.2"/>
+            <text x="306" y="175" fill="#15803d" font-weight="800" font-size="18">&amp;</text>
+            <text x="278" y="198" text-anchor="middle" fill="#15803d" font-weight="700" font-size="17">BuildO</text>
+
+            <!-- Defense -->
+            <circle cx="180" cy="238" r="30" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <text x="180" y="286" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="17">Defense</text>
+
+            <!-- Attack (Çift iç içe daire) -->
+            <circle cx="180" cy="336" r="28" fill="#fff" stroke="#1e1b4b" stroke-width="3"/>
+            <circle cx="180" cy="336" r="21" fill="none" stroke="#1e1b4b" stroke-width="2.2"/>
+            <text x="180" y="382" text-anchor="middle" fill="#1e1b4b" font-weight="600" font-size="17">Attack</text>
+
+            <!-- Oklar -->
+            <line x1="152" y1="84" x2="104" y2="124" stroke="#1e1b4b" stroke-width="2.8" marker-end="url(#arrT)"/>
+            <line x1="208" y1="84" x2="256" y2="124" stroke="#1e1b4b" stroke-width="2.8" marker-end="url(#arrT)"/>
+            <text x="242" y="96" fill="#1e1b4b" font-weight="700" font-size="17">2</text>
+
+            <line x1="104" y1="170" x2="152" y2="216" stroke="#1e1b4b" stroke-width="2.8" marker-end="url(#arrT)"/>
+            <line x1="256" y1="170" x2="208" y2="216" stroke="#15803d" stroke-width="2.8" marker-end="url(#arrG)"/>
+
+            <line x1="180" y1="268" x2="180" y2="304" stroke="#15803d" stroke-width="3" marker-end="url(#arrG)"/>
+            <text x="198" y="294" fill="#15803d" font-weight="700" font-size="16">all</text>
+          </svg>
+        </div>
+        <ul class="body-list">
+          <li><strong>Ortak Kaynak Kullanımı:</strong> Resources havuzundaki kaynaklar hem saldırı hem de savunma birimleri üretmek için harcanır.</li>
+          <li><strong>Renk Kodlu Birimler:</strong> <em>BuildD (Mavi)</em> savunma birimlerini, <em>BuildO (Yeşil)</em> saldırı birimlerini üretir.</li>
+          <li><strong>Savunma Havuzu (Defense):</strong> Üretilen hem mavi hem de yeşil birimler başlangıçta Defense havuzunda toplanır.</li>
+          <li><strong>Saldırıyı Başlatma (Attack):</strong> Attack havuzuna tıklandığında yalnızca yeşil (saldırı) birimlerin tamamı bu havuza çekilir; böylece saldırı sadece saldırı birimleriyle başlatılır.</li>
+        </ul>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">6</span></div>
+    </section>
+
+    <!-- SLAYT 7: TAM OYNANIŞ DİYAGRAMI -->
+    <section class="slide" data-name="Oyunun Tam Oynanış Diyagramı">
+      <h2 class="slide-title">Oyunun Tam Oynanış Diyagramı</h2>
+      <div class="diagram-card" style="flex:1; padding:14px 20px;">
+        <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="aBl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#1e2a78"/></marker>
+            <marker id="aRd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#b91c1c"/></marker>
+            <marker id="aGr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#15803d"/></marker>
+            <marker id="aOr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#d97706"/></marker>
+          </defs>
+
+          <!-- ===== SOL: MAVİ OYUNCU ===== -->
+          <!-- 100* -->
+          <circle cx="96" cy="330" r="26" fill="#fff" stroke="#1e2a78" stroke-width="2.5"/>
+          <text x="96" y="337" text-anchor="middle" fill="#1e2a78" font-weight="700" font-size="17">100</text>
+          <text x="126" y="314" fill="#1e2a78" font-weight="900" font-size="20">*</text>
+
+          <!-- Resources (Mavi) -->
+          <circle cx="96" cy="215" r="26" fill="#fff" stroke="#1e2a78" stroke-width="2.5"/>
+          <circle cx="82" cy="214" r="7" fill="#1e2a78"/><circle cx="82" cy="206" r="7" fill="#1e2a78"/><circle cx="82" cy="198" r="7" fill="#1e2a78"/>
+          <line x1="96" y1="302" x2="96" y2="245" stroke="#1e2a78" stroke-width="2.4" marker-end="url(#aBl)"/>
+          <text x="72" y="278" fill="#1e2a78" font-size="13" font-weight="700">0.25</text>
+
+          <!-- BuyF (Mavi) -->
+          <polygon points="82,92 114,112 82,132" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <line x1="96" y1="90" x2="96" y2="134" stroke="#1e2a78" stroke-width="2"/>
+          <text x="96" y="84" text-anchor="middle" fill="#1e2a78" font-size="13" font-weight="700">BuyF</text>
+          <text x="115" y="130" fill="#1e2a78" font-size="14" font-weight="800">&amp;</text>
+          <line x1="96" y1="188" x2="96" y2="138" stroke="#1e2a78" stroke-width="2.2" marker-end="url(#aBl)"/>
+          <text x="108" y="168" fill="#1e2a78" font-size="13" font-weight="700">5</text>
+
+          <!-- Factories (Mavi) -->
+          <circle cx="192" cy="60" r="24" fill="#fff" stroke="#1e2a78" stroke-width="2.5"/>
+          <circle cx="179" cy="60" r="6" fill="#1e2a78"/>
+          <text x="192" y="102" text-anchor="middle" fill="#1e2a78" font-size="13" font-weight="700">Factories</text>
+          <line x1="114" y1="102" x2="168" y2="70" stroke="#1e2a78" stroke-width="2.2" marker-end="url(#aBl)"/>
+          <!-- Kesikli +0.25 -->
+          <polyline points="168,54 44,54 44,272 88,272" fill="none" stroke="#1e2a78" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aBl)"/>
+          <text x="105" y="46" fill="#1e2a78" font-size="13" font-weight="700">+0.25</text>
+
+          <!-- BuyD & BuyO (Mavi) -->
+          <polygon points="180,144 210,162 180,180" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <text x="195" y="138" text-anchor="middle" fill="#1e2a78" font-size="13" font-weight="700">BuyD</text>
+          <text x="212" y="178" fill="#1e2a78" font-size="13" font-weight="800">&amp;</text>
+          <line x1="120" y1="202" x2="178" y2="168" stroke="#1e2a78" stroke-width="2.2" marker-end="url(#aBl)"/>
+
+          <polygon points="180,236 210,254 180,272" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <text x="195" y="230" text-anchor="middle" fill="#1e2a78" font-size="13" font-weight="700">BuyO</text>
+          <text x="212" y="270" fill="#1e2a78" font-size="13" font-weight="800">&amp;</text>
+          <line x1="120" y1="226" x2="178" y2="250" stroke="#1e2a78" stroke-width="2.2" marker-end="url(#aBl)"/>
+          <text x="148" y="252" fill="#1e2a78" font-size="13" font-weight="700">2</text>
+
+          <!-- Defense & Attack (Mavi) -->
+          <circle cx="290" cy="206" r="24" fill="#fff" stroke="#1e2a78" stroke-width="2.5"/>
+          <circle cx="276" cy="204" r="6" fill="#1e2a78"/><circle cx="276" cy="196" r="6" fill="#1e2a78"/>
+          <text x="242" y="206" text-anchor="end" fill="#1e2a78" font-size="13" font-weight="700">Defense</text>
+          <line x1="210" y1="168" x2="266" y2="196" stroke="#1e2a78" stroke-width="2.2" marker-end="url(#aBl)"/>
+          <line x1="210" y1="248" x2="266" y2="218" stroke="#15803d" stroke-width="2.4" marker-end="url(#aGr)"/>
+
+          <circle cx="290" cy="304" r="24" fill="#fff" stroke="#1e2a78" stroke-width="2.5"/>
+          <circle cx="290" cy="304" r="18" fill="none" stroke="#1e2a78" stroke-width="2"/>
+          <text x="242" y="308" text-anchor="end" fill="#1e2a78" font-size="13" font-weight="700">Attack</text>
+          <line x1="290" y1="232" x2="290" y2="276" stroke="#15803d" stroke-width="2.4" marker-end="url(#aGr)"/>
+          <text x="276" y="262" text-anchor="end" fill="#15803d" font-size="13" font-weight="700">all</text>
+
+          <!-- Mavi Drain'ler (Ters Üçgen *) -->
+          <polygon points="270,104 310,104 290,136" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <text x="312" y="114" fill="#1e2a78" font-weight="900" font-size="18">*</text>
+          <line x1="216" y1="68" x2="274" y2="104" stroke="#1e2a78" stroke-width="2" marker-end="url(#aBl)"/>
+          <text x="260" y="80" fill="#1e2a78" font-size="12" font-weight="700">0*25%</text>
+          <line x1="290" y1="180" x2="290" y2="140" stroke="#1e2a78" stroke-width="1.8" stroke-dasharray="4,4" marker-end="url(#aBl)"/>
+          <text x="270" y="164" fill="#1e2a78" font-size="12" font-weight="700">==0</text>
+
+          <polygon points="366,192 406,192 386,224" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <text x="408" y="202" fill="#1e2a78" font-weight="900" font-size="18">*</text>
+          <line x1="316" y1="206" x2="368" y2="206" stroke="#1e2a78" stroke-width="2" marker-end="url(#aBl)"/>
+          <text x="342" y="198" text-anchor="middle" fill="#1e2a78" font-size="12" font-weight="700">0*25%</text>
+
+          <polygon points="366,290 406,290 386,322" fill="#fff" stroke="#1e2a78" stroke-width="2.4"/>
+          <text x="408" y="300" fill="#1e2a78" font-weight="900" font-size="18">*</text>
+          <line x1="316" y1="304" x2="368" y2="304" stroke="#1e2a78" stroke-width="2" marker-end="url(#aBl)"/>
+          <text x="342" y="296" text-anchor="middle" fill="#1e2a78" font-size="12" font-weight="700">3*25%</text>
+
+          <!-- ===== SAĞ: KIRMIZI OYUNCU ===== -->
+          <!-- 100* -->
+          <circle cx="776" cy="70" r="26" fill="#fff" stroke="#b91c1c" stroke-width="2.5"/>
+          <text x="776" y="77" text-anchor="middle" fill="#b91c1c" font-weight="700" font-size="17">100</text>
+          <text x="806" y="54" fill="#b91c1c" font-weight="900" font-size="20">*</text>
+
+          <!-- Resources (Kırmızı) -->
+          <circle cx="776" cy="186" r="26" fill="#fff" stroke="#b91c1c" stroke-width="2.5"/>
+          <circle cx="762" cy="184" r="7" fill="#b91c1c"/><circle cx="762" cy="176" r="7" fill="#b91c1c"/><circle cx="762" cy="168" r="7" fill="#b91c1c"/>
+          <line x1="776" y1="98" x2="776" y2="156" stroke="#b91c1c" stroke-width="2.4" marker-end="url(#aRd)"/>
+          <text x="798" y="132" fill="#b91c1c" font-size="13" font-weight="700">0.25</text>
+
+          <!-- BuyF (Kırmızı) -->
+          <polygon points="762,272 794,292 762,312" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <line x1="776" y1="270" x2="776" y2="314" stroke="#b91c1c" stroke-width="2"/>
+          <text x="776" y="330" text-anchor="middle" fill="#b91c1c" font-size="13" font-weight="700">BuyF</text>
+          <line x1="776" y1="214" x2="776" y2="266" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#aRd)"/>
+          <text x="760" y="244" fill="#b91c1c" font-size="13" font-weight="700">5</text>
+
+          <!-- Factories (Kırmızı) -->
+          <circle cx="680" cy="340" r="24" fill="#fff" stroke="#b91c1c" stroke-width="2.5"/>
+          <circle cx="668" cy="340" r="6" fill="#b91c1c"/>
+          <text x="680" y="380" text-anchor="middle" fill="#b91c1c" font-size="13" font-weight="700">Factories</text>
+          <line x1="762" y1="298" x2="706" y2="330" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#aRd)"/>
+          <!-- Kesikli +0.25 -->
+          <polyline points="706,346 832,346 832,128 784,128" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aRd)"/>
+          <text x="770" y="362" fill="#b91c1c" font-size="13" font-weight="700">+0.25</text>
+
+          <!-- BuyO & BuyD (Kırmızı) -->
+          <polygon points="668,128 698,146 668,164" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <text x="682" y="182" text-anchor="middle" fill="#b91c1c" font-size="13" font-weight="700">BuyO</text>
+          <line x1="752" y1="176" x2="700" y2="152" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#aRd)"/>
+          <text x="730" y="156" fill="#b91c1c" font-size="13" font-weight="700">2</text>
+
+          <polygon points="668,220 698,238 668,256" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <text x="682" y="274" text-anchor="middle" fill="#b91c1c" font-size="13" font-weight="700">BuyD</text>
+          <line x1="752" y1="198" x2="700" y2="230" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#aRd)"/>
+
+          <!-- Defense & Attack (Kırmızı) -->
+          <circle cx="582" cy="194" r="24" fill="#fff" stroke="#b91c1c" stroke-width="2.5"/>
+          <circle cx="568" cy="192" r="6" fill="#b91c1c"/><circle cx="568" cy="184" r="6" fill="#b91c1c"/>
+          <text x="634" y="198" fill="#b91c1c" font-size="13" font-weight="700">Defense</text>
+          <line x1="668" y1="154" x2="608" y2="184" stroke="#d97706" stroke-width="2.4" marker-end="url(#aOr)"/>
+          <line x1="668" y1="234" x2="608" y2="206" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#aRd)"/>
+
+          <circle cx="582" cy="96" r="24" fill="#fff" stroke="#b91c1c" stroke-width="2.5"/>
+          <circle cx="582" cy="96" r="18" fill="none" stroke="#b91c1c" stroke-width="2"/>
+          <text x="614" y="100" fill="#b91c1c" font-size="13" font-weight="700">Attack</text>
+          <line x1="582" y1="168" x2="582" y2="124" stroke="#d97706" stroke-width="2.4" marker-end="url(#aOr)"/>
+          <text x="598" y="150" fill="#d97706" font-size="13" font-weight="700">all</text>
+
+          <!-- Kırmızı Drain'ler -->
+          <polygon points="466,82 506,82 486,114" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <text x="508" y="92" fill="#b91c1c" font-weight="900" font-size="18">*</text>
+          <line x1="556" y1="96" x2="508" y2="96" stroke="#b91c1c" stroke-width="2" marker-end="url(#aRd)"/>
+          <text x="532" y="114" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="700">3*25%</text>
+
+          <polygon points="466,180 506,180 486,212" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <text x="508" y="190" fill="#b91c1c" font-weight="900" font-size="18">*</text>
+          <line x1="556" y1="194" x2="508" y2="194" stroke="#b91c1c" stroke-width="2" marker-end="url(#aRd)"/>
+          <text x="532" y="212" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="700">0*25%</text>
+
+          <polygon points="562,272 602,272 582,304" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/>
+          <text x="604" y="282" fill="#b91c1c" font-weight="900" font-size="18">*</text>
+          <line x1="658" y1="330" x2="598" y2="294" stroke="#b91c1c" stroke-width="2" marker-end="url(#aRd)"/>
+          <text x="612" y="330" fill="#b91c1c" font-size="12" font-weight="700">0*25%</text>
+          <line x1="582" y1="220" x2="582" y2="268" stroke="#b91c1c" stroke-width="1.8" stroke-dasharray="4,4" marker-end="url(#aRd)"/>
+          <text x="602" y="248" fill="#b91c1c" font-size="12" font-weight="700">==0</text>
+
+          <!-- ===== ORTA +1m KESİKLİ ÇARPIŞMA OKLARI ===== -->
+          <path d="M 556,82 C 460,26 350,36 286,66" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aRd)"/>
+          <text x="456" y="48" fill="#b91c1c" font-size="12" font-weight="700">+1m</text>
+
+          <path d="M 558,112 C 495,148 415,152 356,192" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aRd)"/>
+          <text x="462" y="160" fill="#b91c1c" font-size="12" font-weight="700">+1m</text>
+
+          <path d="M 558,208 C 495,244 435,260 356,288" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aRd)"/>
+          <text x="478" y="266" fill="#b91c1c" font-size="12" font-weight="700">+1m</text>
+
+          <path d="M 314,192 C 380,156 445,140 516,110" fill="none" stroke="#1e2a78" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aBl)"/>
+          <text x="405" y="138" fill="#1e2a78" font-size="12" font-weight="700">+1m</text>
+
+          <path d="M 314,290 C 385,250 455,242 518,210" fill="none" stroke="#1e2a78" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aBl)"/>
+          <text x="415" y="242" fill="#1e2a78" font-size="12" font-weight="700">+1m</text>
+
+          <path d="M 314,316 C 415,365 510,362 580,336" fill="none" stroke="#1e2a78" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#aBl)"/>
+          <text x="456" y="366" fill="#1e2a78" font-size="12" font-weight="700">+1m</text>
+        </svg>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">7</span></div>
+    </section>
+
+    <!-- SLAYT 8: YAPAY OYUNCULARIN TANIMLANMASI -->
+    <section class="slide" data-name="Yapay Oyuncuların Tanımlanması">
+      <h2 class="slide-title">Yapay Oyuncuların Tanımlanması (Artificial Players)</h2>
+      <ul class="body-list" style="margin-bottom:14px;">
+        <li>İnsan testçilerle yüzlerce maç yapmak yavaş ve maliyetlidir. Machinations modelinde oyunun dengesini hızlıca test etmek için belirli kurallarla hareket eden <strong>Yapay Oyuncular (AP)</strong> tanımlanır.</li>
+        <li>Her yapay oyuncu, kendi stratejisine göre belirli aralıklarla veya koşullara bağlı olarak <code>BuyF</code>, <code>BuyD</code>, <code>BuyO</code> ve <code>Attack</code> düğümlerini tetikler:</li>
+      </ul>
+      <table class="sunum-tbl">
+        <thead>
+          <tr><th>Yapay Oyuncu Profili</th><th>Tetikleme Kuralı (Betik Mantığı)</th><th>Test Amacı</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Dengeli (Balanced AP)</td><td>Sırayla Fabrika, Savunma ve Saldırı üretir; belirli güçte saldırır</td><td>Standart oyuncu davranışını ve temel oyun temposunu ölçmek</td></tr>
+          <tr><td>Aceleci (Rush AP)</td><td>Ekonomiye minimum yatırım yapar, kaynak birikir birikmez Saldırı üretir</td><td>Erken saldırı baskısının oyunu kırıp kırmadığını test etmek</td></tr>
+          <tr><td>Kaplumbağa (Turtle AP)</td><td>Önce Fabrika ve Savunma biriktirir, geç oyunda büyük orduyla saldırır</td><td>Savunma maliyetinin aşırı güçlü (OP) olup olmadığını görmek</td></tr>
+          <tr><td>Rastgele (Random AP)</td><td>Kaynak yettiğinde rastgele birim ve saldırı kararları verir</td><td>Beklenmedik uç durumları (edge cases) ve kural açıklarını yakalamak</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Neden Önemli?</strong> Yapay oyuncular sayesinde saniyeler içinde yüzlerce simülasyon çalıştırılıp (Quick Run) hangi stratejinin baskın olduğu istatistiksel olarak ortaya çıkarılır.
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">8</span></div>
+    </section>
+
+    <!-- SLAYT 9: YAPAY OYUNCULARA GÖRE DENGE GRAFİĞİ -->
+    <section class="slide" data-name="Yapay Oyunculara Göre Denge Grafiği">
+      <h2 class="slide-title">Yapay Oyunculara Göre Denge Grafiği</h2>
+      <div class="two-col">
+        <ul class="body-list">
+          <li>
+            Bu grafik, simülasyon boyunca her iki oyuncunun zaman içindeki göreceli güç değişimini göstermektedir. Güç hesabı için her fabrikaya <strong>5</strong>, her savunma birimine <strong>1</strong>, yedekteki her saldırı birimine <strong>1</strong> ve aktif olarak saldıran her saldırı birimine <strong>2</strong> puan verdik. Tablo ilk bakışta başa baş ve dengeli bir oyun izlenimi verse de, her iki yapay zekâ oyuncusu da tamamen aynı stratejiyi izlediği için bu sonuçtan oyunun kesinlikle dengeli olduğu çıkarımını yapamayız.
+          </li>
+        </ul>
+        <div class="diagram-card">
+          <svg viewBox="0 0 430 300" xmlns="http://www.w3.org/2000/svg">
+            <rect x="16" y="16" width="398" height="268" fill="#eaecf0" stroke="#3730a3" stroke-width="1.8"/>
+            <!-- Yatay ızgara -->
+            <line x1="16" y1="83" x2="414" y2="83" stroke="#64748b" stroke-dasharray="2,3"/>
+            <line x1="16" y1="150" x2="414" y2="150" stroke="#64748b" stroke-dasharray="2,3"/>
+            <line x1="16" y1="217" x2="414" y2="217" stroke="#64748b" stroke-dasharray="2,3"/>
+            <!-- Dikey ızgara (5 sütun) -->
+            <line x1="96" y1="16" x2="96" y2="284" stroke="#64748b" stroke-dasharray="2,3"/>
+            <line x1="176" y1="16" x2="176" y2="284" stroke="#64748b" stroke-dasharray="2,3"/>
+            <line x1="256" y1="16" x2="256" y2="284" stroke="#64748b" stroke-dasharray="2,3"/>
+            <line x1="336" y1="16" x2="336" y2="284" stroke="#64748b" stroke-dasharray="2,3"/>
+
+            <!-- İç Y ekseni sayıları (Orijinal Slayt 8 gibi) -->
+            <text x="22" y="38" fill="#111827" font-size="18" font-weight="500">48</text>
+            <text x="22" y="104" fill="#111827" font-size="18" font-weight="500">36</text>
+            <text x="22" y="170" fill="#111827" font-size="18" font-weight="500">24</text>
+            <text x="22" y="236" fill="#111827" font-size="18" font-weight="500">12</text>
+            <text x="408" y="276" text-anchor="end" fill="#111827" font-size="18" font-weight="500">100 s</text>
+
+            <!-- Mavi Çizgi (Orijinal eğri) -->
+            <polyline fill="none" stroke="#1e2a78" stroke-width="2.6"
+              points="16,238 42,232 45,196 86,196 88,166 116,166 118,142 174,116 177,154 185,96 208,118 225,152 246,104 265,146 300,122 315,98 326,154 374,132 380,164 388,136 394,274 404,268 410,280"/>
+            <!-- Kırmızı Çizgi (Orijinal eğri) -->
+            <polyline fill="none" stroke="#dc2626" stroke-width="2.6"
+              points="16,238 42,232 45,196 86,196 88,166 116,166 118,142 174,116 196,126 218,138 232,118 242,162 268,154 300,132 315,116 326,156 368,128 394,88 410,76"/>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">9</span></div>
+    </section>
+
+    <!-- SLAYT 10: FARKLI STRATEJİLERLE DENGE TESTİ -->
+    <section class="slide" data-name="Farklı Stratejilerle Denge Testi">
+      <h2 class="slide-title">Farklı Stratejilerle Denge Testi (SimWar)</h2>
+      <ul class="body-list" style="margin-bottom:14px;">
+        <li>Aynı stratejiyi izleyen iki yapay oyuncu başa baş görünür; gerçek dengeyi ölçmek için <strong>farklı stratejiler</strong> birbiriyle çarpıştırılmalıdır.</li>
+        <li>Amaç, her koşulda kazanan bir <strong>Baskın Strateji (Dominant Strategy)</strong> olup olmadığını tespit etmektir.</li>
+      </ul>
+      <table class="sunum-tbl">
+        <thead>
+          <tr><th>Strateji</th><th>Odak Noktası</th><th>Güçlü Olduğu Durum</th><th>Zayıf Olduğu Durum</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Acele (Rush)</td><td>Erken saldırı birimi üretimi</td><td>Ekonomi kasan (fabrika kuran) rakibe karşı</td><td>Güçlü erken savunmaya karşı</td></tr>
+          <tr><td>Kaplumbağa (Turtle)</td><td>Savunma + Fabrika biriktirme</td><td>Erken saldırıları püskürtmekte</td><td>Orta oyunda baskı kuran dengeli rakibe karşı</td></tr>
+          <tr><td>Dengeli (Hybrid)</td><td>Fabrika + Savunma + Saldırı dengesi</td><td>Uzun soluklu maçlarda esneklik</td><td>Çok hızlı, kusursuz Rush saldırılarına karşı</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Denge Kriteri:</strong> Hiçbir strateji tek başına her rakibi yenemiyorsa (taş-kağıt-makas döngüsü korunuyorsa) oyun stratejik olarak dengelidir.
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">10</span></div>
+    </section>
+
+    <!-- SLAYT 11: DENGELEME SORUNLARI VE ÇÖZÜMLERİ -->
+    <section class="slide" data-name="Dengeleme Sorunları ve Çözümleri">
+      <h2 class="slide-title">Oyun Dengeleme Sorunları ve Çözüm Tablosu</h2>
+      <ul class="body-list" style="margin-bottom:12px;">
+        <li>Simülasyonlarda dengesizlik tespit edildiğinde maliyet, hız, hasar, süre ve tolerans parametreleriyle müdahale edilir:</li>
+      </ul>
+      <table class="sunum-tbl">
+        <thead>
+          <tr><th>Denge Sorunu</th><th>Simülasyondaki Belirtisi</th><th>Çözüm Yöntemi</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Baskın Strateji (OP)</td><td>Tek birim veya taktik maçların %70+ oranında kazanır</td><td>Maliyet artırılır, hasar/hız düşürülür, karşı birim güçlendirilir</td></tr>
+          <tr><td>Kar Topu (Snowballing)</td><td>İlk öne geçen farkı kapatılamaz biçimde açar</td><td>Negatif geri bildirim (Catch-Up) veya artan maliyet eklenir</td></tr>
+          <tr><td>Çok Kolay (Sıkıntı)</td><td>Oyuncu hiç risk almadan kolayca kazanır</td><td>Düşman hızı/yoğunluğu artırılır, ödül sıklığı azaltılır</td></tr>
+          <tr><td>Adaletsiz (İmkansız)</td><td>İnsan refleks sınırı (~250ms) aşılır veya hasar yetmez</td><td>Hitbox toleransı, Aim Assist veya soğuma (cooldown) dengelenir</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Temel Kural:</strong> Parametre değişiklikleri tek tek yapılmalı ve her değişiklik sonrası simülasyon tekrar çalıştırılmalıdır.
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">11</span></div>
+    </section>
+
+    <!-- SLAYT 12: AKIŞ (FLOW) BÖLGELERİ -->
+    <section class="slide" data-name="Akış (Flow) Bölgeleri">
+      <h2 class="slide-title">Sayısal Denge ve Akış (Flow) Bölgeleri</h2>
+      <ul class="body-list" style="margin-bottom:12px;">
+        <li>Oyun dengeleme yalnızca sayıları eşitlemek değil, oyuncuyu <strong>Akış (Flow)</strong> kanalında tutmaktır.</li>
+      </ul>
+      <table class="sunum-tbl">
+        <thead>
+          <tr><th>Bölge</th><th>Oyuncu Hissi</th><th>Tipik Sayısal İşaretler</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Sıkıntı (Boredom)</td><td>Risksiz, tekdüze, heyecansız</td><td>Çok uzun reaksiyon süresi (&gt;800ms), aşırı güçlü silah veya dev raket</td></tr>
+          <tr><td>İdeal Akış (Flow)</td><td>Gerilimli ama adil ve tatmin edici</td><td>350–600ms reaksiyon penceresi, dengeli DPS/ısı, makul hitbox toleransı</td></tr>
+          <tr><td>Hayal Kırıklığı (Frustration)</td><td>Haksız, kontrolsüz, sinir bozucu</td><td>&lt;250ms reaksiyon sınırı, anında kilitlenen silah, görselden büyük hitbox</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Oyuncu Dostu Gizli Hileler:</strong> Modern oyunlar, oyuncuyu Akış bölgesinde tutmak için <em>Hitbox Toleransı</em> ve <em>Aim Assist</em> gibi gizli dengeleme mekanikleri kullanır.
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">12</span></div>
+    </section>
+
+    <!-- SLAYT 13: CANLI 3D SİMÜLASYONLARA GEÇİŞ -->
+    <section class="slide" data-name="Canlı 3D Simülasyonlarımız">
+      <h2 class="slide-title">Canlı 3D Simülasyonlarımız (Three.js)</h2>
+      <ul class="body-list">
+        <li>Teorik denge kavramlarını canlı test etmek için 3 etkileşimli 3D simülasyon hazırladık. Bir karta tıklayarak veya <strong>Sonraki ▶</strong> ile doğrudan canlı oyuna geçebilirsiniz:</li>
+      </ul>
+      <div class="demo-cards">
+        <div class="d-card" data-jump="13">
+          <h3>🚀 1. Neon Hız Dengesi 3D</h3>
+          <p><strong>İnsan Refleks Sınırı (~250ms)</strong> ve <strong>Hitbox Toleransı</strong> (%40 vs %120 tel kafes) canlı gösterimi.</p>
+          <span class="go">Canlı Simülasyonu Aç →</span>
+        </div>
+        <div class="d-card" data-jump="14">
+          <h3>🛸 2. Star Striker 3D</h3>
+          <p><strong>Aim Assist Çemberi</strong> (Beceri Tavanı), <strong>Silah Isınma (Overheat)</strong>, Barrel Roll ve Boss dengesi.</p>
+          <span class="go">Canlı Simülasyonu Aç →</span>
+        </div>
+        <div class="d-card" data-jump="15">
+          <h3>🧱 3. Neon Breaker 3D</h3>
+          <p><strong>Temel Arcade Dengesi</strong>: Raket boyutu, top hızı ve <strong>Ödül (Multiball)</strong> sıklığının oyuna etkisi.</p>
+          <span class="go">Canlı Simülasyonu Aç →</span>
+        </div>
+      </div>
+      <div class="callout">
+        <strong>Sunum Notu:</strong> Sonraki 3 slaytta bu oyunlar doğrudan sunum içinde canlı çalışır. Herhangi bir anda üst çubuktan <strong>◀ Önceki / Sonraki ▶</strong> ile slaytlar arasında geçiş yapabilirsiniz.
+      </div>
+      <div class="slide-footer"><span>12 / 22 / 2026</span><span class="num">13</span></div>
+    </section>
+
+    <!-- SLAYT 13: CANLI DEMO 1 -->
+    <section class="slide demo-slide" data-name="🎮 Demo 1: Neon Hız Dengesi 3D" data-demo="neon-hiz-dengesi.html">
+      <iframe class="demo-frame" title="Neon Hız Dengesi 3D"></iframe>
+    </section>
+
+    <!-- SLAYT 14: CANLI DEMO 2 -->
+    <section class="slide demo-slide" data-name="🎮 Demo 2: Star Striker 3D" data-demo="star-striker-3d.html">
+      <iframe class="demo-frame" title="Star Striker 3D"></iframe>
+    </section>
+
+    <!-- SLAYT 15: CANLI DEMO 3 -->
+    <section class="slide demo-slide" data-name="🎮 Demo 3: Neon Breaker 3D" data-demo="neon-breaker-3d.html">
+      <iframe class="demo-frame" title="Neon Breaker 3D"></iframe>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const counterEl = document.getElementById('counter');
+      const progressEl = document.getElementById('progress-fill');
+      const ovModal = document.getElementById('overview-modal');
+      const ovGrid = document.getElementById('ov-grid');
+
+      // Slayt listesi oluştur
+      slides.forEach((s, i) => {
+        const div = document.createElement('div');
+        div.className = 'ov-item';
+        div.innerHTML = `<div class="ov-num">SLAYT ${i + 1}</div><div class="ov-title">${s.dataset.name || 'Slayt'}</div>`;
+        div.addEventListener('click', () => {
+          ovModal.style.display = 'none';
+          goTo(i);
+        });
+        ovGrid.appendChild(div);
+      });
+
+      function goTo(idx) {
+        const nextIdx = Math.max(0, Math.min(total - 1, idx));
+
+        // Eski demo iframe'ini boşalt (GPU/ses tasarrufu!)
+        const oldSlide = slides[current];
+        if (oldSlide.dataset.demo) {
+          oldSlide.querySelector('iframe').src = 'about:blank';
+        }
+
+        oldSlide.classList.remove('active');
+        current = nextIdx;
+        const curSlide = slides[current];
+        curSlide.classList.add('active');
+
+        // Yeni demo slaytıysa yükle
+        if (curSlide.dataset.demo) {
+          curSlide.querySelector('iframe').src = curSlide.dataset.demo;
+        }
+
+        counterEl.textContent = (current + 1) + ' / ' + total;
+        progressEl.style.width = (((current + 1) / total) * 100) + '%';
+
+        Array.from(ovGrid.children).forEach((el, i) => {
+          el.classList.toggle('current', i === current);
+        });
+      }
+
+      document.getElementById('btn-prev').addEventListener('click', () => goTo(current - 1));
+      document.getElementById('btn-next').addEventListener('click', () => goTo(current + 1));
+      document.getElementById('btn-go-demos').addEventListener('click', () => goTo(12));
+
+      document.getElementById('btn-overview').addEventListener('click', () => {
+        ovModal.style.display = ovModal.style.display === 'block' ? 'none' : 'block';
+      });
+
+      document.getElementById('btn-fs').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      });
+
+      document.querySelectorAll('.d-card').forEach((card) => {
+        card.addEventListener('click', () => goTo(parseInt(card.dataset.jump, 10)));
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(current + 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(current - 1);
+        else if (e.key.toLowerCase() === 'f') document.getElementById('btn-fs').click();
+        else if (e.key === 'Escape') ovModal.style.display = 'none';
+      });
+
+      goTo(0);
+    })();
+  </script>
+</body>
+</html>
